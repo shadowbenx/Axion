@@ -55,6 +55,14 @@ android {
         includeInBundle = true
     }
 }
+configurations.all {
+    // Keep Kotlin stdlib at the project's compiler version (AdMob 25.x pulled in 2.x and broke the build).
+    resolutionStrategy {
+        force("org.jetbrains.kotlin:kotlin-stdlib:1.9.23")
+        force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.23")
+        force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.23")
+    }
+}
 dependencies {
     implementation(libs.google.mobile.ads)
     implementation (projects.domain)

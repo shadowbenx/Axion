@@ -29,7 +29,7 @@ androidx-test-ext-junit = "1.2.1"
 espresso-core = "3.6.1"
 javax = "1"
 kotlinx-serialization-json = "1.6.3"
-google-mobile-ads = "25.5.0"
+google-mobile-ads = "23.6.0"
 
 [libraries]
 

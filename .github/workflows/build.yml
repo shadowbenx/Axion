@@ -3,10 +3,14 @@ name: AXION Build
 # Run from the Actions tab: "AXION Build" -> "Run workflow".
 # Builds a signed release APK + AAB when the keystore secrets exist,
 # otherwise builds a debug APK (test ads) so you still get a compile check.
-# Nothing is published; download the files from the run's Artifacts section.
+# Nothing is published. Download files from the run's Artifacts section.
+# The tail of the Gradle log is copied to the "ci-logs" branch for debugging.
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -41,13 +45,15 @@ jobs:
           AXION_KEY_ALIAS: axion
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+          set -o pipefail
+          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Build debug APK (no signing secrets found)
         if: steps.sign.outputs.signed != 'true'
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Upload outputs
         uses: actions/upload-artifact@v4
@@ -57,3 +63,19 @@ jobs:
             app/build/outputs/apk/**/*.apk
             app/build/outputs/bundle/**/*.aab
           if-no-files-found: error
+
+      - name: Publish log to ci-logs branch
+        if: always()
+        run: |
+          mkdir -p /tmp/ci
+          echo "signed=${{ steps.sign.outputs.signed }}" > /tmp/ci/info.txt
+          tail -n 300 build.log > /tmp/ci/build-tail.log || true
+          grep -E "^e: |What went wrong|FAILED|error:|Caused by" -A4 build.log | head -200 > /tmp/ci/errors.log || true
+          git config user.name "axion-ci"
+          git config user.email "axion-ci@users.noreply.github.com"
+          git checkout --orphan ci-logs
+          git rm -rf . -q
+          cp /tmp/ci/* .
+          git add -A
+          git commit -qm "ci log for run ${{ github.run_id }}"
+          git push -f origin ci-logs

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Axion" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:colorBackground">#09090F</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#09090F</item>
+        <!-- Android 12+ system splash screen -->
+        <item name="android:windowSplashScreenBackground">#09090F</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/axion_splash_icon</item>
+    </style>
+</resources>

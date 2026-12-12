@@ -17,7 +17,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
@@ -97,17 +96,10 @@ fun ApplicationInfo.toBitmap(context: Context): Bitmap? {
     val res = context.packageManager.getResourcesForApplication(this)
     val icon = if (Prefs[Prefs.RPC_USE_LOW_RES_ICON, false])
         AppUtils.getAppIcon(this.packageName)
-    else try {
-        res.getDrawableForDensity(
-            this.icon,
-            DisplayMetrics.DENSITY_XXXHIGH
-        )
-    } catch (e: Resources.NotFoundException) {
-        // Some apps ship icons without an XXXHIGH variant and certain OEM
-        // resources throw instead of falling back (crash reported in #518),
-        // so load the icon at the device's default density instead.
-        res.getDrawable(this.icon)
-    }
+    else res.getDrawableForDensity(
+        this.icon,
+        DisplayMetrics.DENSITY_XXXHIGH
+    )
 
     val bitmap = icon?.let {
         Bitmap.createBitmap(

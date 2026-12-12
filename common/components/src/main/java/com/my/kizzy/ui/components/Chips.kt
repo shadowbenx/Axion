@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 data class Chips(
@@ -35,11 +37,13 @@ fun ChipSection() {
                     .clickable {
                         uriHandler.openUri(chips[it].url)
                     }
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(
-                        MaterialTheme.colorScheme.secondaryContainer
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF6D28D9), Color(0xFF3B1D7A))
+                        )
                     )
-                    .padding(15.dp)
+                    .padding(horizontal = 22.dp, vertical = 12.dp)
             )
             {
                 Row(
@@ -51,7 +55,7 @@ fun ChipSection() {
                 {
                     Text(
                         text = chips[it].title,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = Color.White,
                     )
                 }
             }

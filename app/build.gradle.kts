@@ -11,6 +11,8 @@ android {
 
     defaultConfig {
         applicationId = "com.my.kizzy"
+        // Google sample App ID is used in debug builds; the real App ID is release-only.
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
         versionCode = libs.versions.version.code.get().toInt()
         versionName = libs.versions.version.name.get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -18,10 +20,26 @@ android {
             useSupportLibrary = true
         }
     }
+    // Release signing: values come from the environment (set by the GitHub Actions release workflow).
+    signingConfigs {
+        create("axionRelease") {
+            val keystorePath = System.getenv("AXION_KEYSTORE_FILE")
+            if (!keystorePath.isNullOrEmpty()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("AXION_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("AXION_KEY_ALIAS") ?: "axion"
+                keyPassword = System.getenv("AXION_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3449812173238940~1437919646"
             isShrinkResources = true
             isMinifyEnabled = true
+            if (!System.getenv("AXION_KEYSTORE_FILE").isNullOrEmpty()) {
+                signingConfig = signingConfigs.getByName("axionRelease")
+            }
         }
     }
 
@@ -38,6 +56,7 @@ android {
     }
 }
 dependencies {
+    implementation(libs.google.mobile.ads)
     implementation (projects.domain)
     implementation (projects.theme)
     implementation (projects.featureStartup)

@@ -1,43 +1,59 @@
-name: Test Build
+name: AXION Build
+
+# Run from the Actions tab: "AXION Build" -> "Run workflow".
+# Builds a signed release APK + AAB when the keystore secrets exist,
+# otherwise builds a debug APK (test ads) so you still get a compile check.
+# Nothing is published; download the files from the run's Artifacts section.
 
 on:
-  push:
-    branches: [ "master" ]
-    paths-ignore:
-      - 'metadata/**'
-  pull_request:
-    branches: [ "master" ]
-    paths-ignore:
-      - 'metadata/**'
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build Apk
     runs-on: ubuntu-latest
     steps:
-      - name: Cancel previous runs
-        uses: styfle/cancel-workflow-action@0.5.0
-        with:
-          access_token: ${{ github.token }}
+      - uses: actions/checkout@v4
 
-      - uses: actions/checkout@v3
-
-      - name: Setup jdk-17
-        uses: actions/setup-java@main
+      - uses: actions/setup-java@v4
         with:
-          java-version: 17
+          java-version: '17'
           distribution: 'temurin'
           cache: gradle
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Detect signing secrets
+        id: sign
+        env:
+          KS: ${{ secrets.AXION_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$PW" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/axion-release.keystore"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Assemble Debug
-        run: ./gradlew assembleDebug
+      - name: Build signed release (APK + AAB)
+        if: steps.sign.outputs.signed == 'true'
+        env:
+          AXION_KEYSTORE_FILE: ${{ runner.temp }}/axion-release.keystore
+          AXION_KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
+          AXION_KEY_ALIAS: axion
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
 
-      - name: Upload APK
+      - name: Build debug APK (no signing secrets found)
+        if: steps.sign.outputs.signed != 'true'
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload outputs
         uses: actions/upload-artifact@v4
         with:
-          name: apk-debug
-          path: app/build/outputs/apk/debug/**.apk
+          name: AXION-build
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/bundle/**/*.aab
+          if-no-files-found: error

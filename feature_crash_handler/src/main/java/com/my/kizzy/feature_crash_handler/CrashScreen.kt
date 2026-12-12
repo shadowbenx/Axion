@@ -64,7 +64,7 @@ fun CrashScreen(trace: String?) {
         })
     }, floatingActionButton = {
         ExtendedFloatingActionButton(onClick = {
-            ctx.shareAsFile(trace, "Kizzy_Log.txt")
+            ctx.shareAsFile(trace, "AXION_Log.txt")
         }) {
             Icon(
                 imageVector = Icons.Default.Share,

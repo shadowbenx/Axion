@@ -36,7 +36,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.my.kizzy.resources.R
-import com.my.kizzy.ui.theme.DISCORD_GREY
+import com.my.kizzy.ui.theme.AXION_PURPLE
 import java.util.Locale
 
 private val NON_ACCESSIBLE_COUNTRIES = listOf("TR", "RU")
@@ -91,8 +91,8 @@ internal fun DiscordLoginButton(
                 }
             },
             colors = ButtonDefaults.elevatedButtonColors(
-                containerColor = DISCORD_GREY,
-                contentColor = Color.White.copy(alpha = 0.8f)
+                containerColor = AXION_PURPLE,
+                contentColor = Color.White
             ),
             shape = RoundedCornerShape(12.dp)
         ) {

@@ -29,6 +29,7 @@
         android:minSdkVersion="34" />
 
     <application
+        android:hardwareAccelerated="true"
         android:name=".App"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -36,8 +37,11 @@
         android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Kizzy"
+        android:theme="@style/Theme.Axion"
         tools:targetApi="tiramisu">
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"

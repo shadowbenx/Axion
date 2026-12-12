@@ -55,7 +55,7 @@ import coil.compose.AsyncImage
 import com.my.kizzy.domain.model.rpc.RpcConfig
 import com.my.kizzy.domain.model.user.User
 import com.my.kizzy.resources.R
-import com.my.kizzy.ui.theme.DISCORD_LIGHT_DARK
+import com.my.kizzy.ui.theme.AXION_PURPLE
 import kotlinx.coroutines.delay
 
 const val NITRO_ICON = "https://cdn.discordapp.com/badge-icons/2ba85e8026a8614b640c2837bcdfe21b.png"
@@ -64,8 +64,8 @@ const val USER_BANNER = "https://discord.com/assets/97ac61a0b98fd6f01b4de370c9cc
 @Composable
 fun ProfileCard(
     user: User?,
-    borderColors: List<Color> = listOf(Color(0xFFa3a1ed), Color(0xFFA77798)),
-    backgroundColors: List<Color> = listOf(Color(0xFFC2C0FA), Color(0xFFFADAF0)),
+    borderColors: List<Color> = listOf(AXION_PURPLE, Color(0xFF4C1D95)),
+    backgroundColors: List<Color> = listOf(Color(0xFF1E1633), Color(0xFF0B0814)),
     padding: Dp = 30.dp,
     type: String = stringResource(id = R.string.user_profile_rpc_name),
     rpcConfig: RpcConfig? = null,
@@ -169,7 +169,7 @@ fun ProfileCard(
                     modifier = Modifier.padding(20.dp, 12.dp, 20.dp, 0.dp)
                 )
                 ProfileText(
-                    text = user.username.orEmpty() + if (!user.discriminator.isNullOrBlank() && user.discriminator != "0") "#" + user.discriminator else "",
+                    text = user.username + if (user.discriminator != "0") "#" + user.discriminator else "",
                     style = MaterialTheme.typography.labelSmall,
                     bold = false
                 )
@@ -178,7 +178,7 @@ fun ProfileCard(
                         .fillMaxWidth()
                         .padding(19.dp, 0.dp, 19.dp, 5.dp)
                         .height(1.5.dp)
-                        .background(Color(0xFFC2C0FA))
+                        .background(Color(0xFF3B2A63))
                 )
                 if (!user.bio.isNullOrEmpty()) {
                     ProfileText(
@@ -218,7 +218,7 @@ fun ProfileText(
             style = if (!bold) style
             else style.copy(fontWeight = FontWeight.ExtraBold),
             modifier = modifier,
-            color = Color.Black.copy(alpha = 0.9f)
+            color = Color.White.copy(alpha = 0.92f)
         )
     }
 }
@@ -237,8 +237,8 @@ fun ProfileButton(label: String?, link: String?) {
                 }
             },
             colors = ButtonDefaults.elevatedButtonColors(
-                containerColor = DISCORD_LIGHT_DARK,
-                contentColor = Color.White.copy(alpha = 0.8f)
+                containerColor = AXION_PURPLE,
+                contentColor = Color.White
             ),
             shape = RoundedCornerShape(8.dp)
         ) {

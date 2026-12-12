@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Kizzy" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="Theme.Axion" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Shown while the app loads: AXION logo on black -->
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:colorBackground">#09090F</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#09090F</item>
+    </style>
 </resources>

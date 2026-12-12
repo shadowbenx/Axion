@@ -41,6 +41,5 @@ include(
     ":feature_home",
     ":common:navigation",
     ":feature_experimental_rpc"
-
 )
-rootProject.name = "Kizzy"
+rootProject.name = "AXION"

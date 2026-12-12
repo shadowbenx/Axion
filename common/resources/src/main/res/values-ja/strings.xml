@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Kizzy</string>
+    <string name="app_name">AXION</string>
 
     <!-- Activities -->
     <string name="activity_name">アクティビティ名</string>
@@ -48,7 +48,7 @@
     <string name="features">機能</string>
     <string name="account">アカウント</string>
     <string name="display">表示</string>
-    <string name="about">Kizzyについて</string>
+    <string name="about">AXIONについて</string>
     <string name="settings">設定</string>
     <string name="language">言語</string>
     <string name="design_credits">デザインクレジット</string>
@@ -104,15 +104,15 @@
     <string name="hide_on_pause">一時停止時にRPCを非表示</string>
     <string name="idling_notification">待機中…</string>
     <string name="main_appDetection">アプリ検出</string>
-    <string name="main_appDetection_details">Kizzyは、端末で使用中のアプリを検出して、現在のアクティビティをDiscordに共有できます。</string>
+    <string name="main_appDetection_details">AXIONは、端末で使用中のアプリを検出して、現在のアクティビティをDiscordに共有できます。</string>
     <string name="main_mediaRpc">メディアRPC</string>
-    <string name="main_mediaRpc_details">Kizzyは、再生中の曲や動画などのメディアアクティビティをDiscordに共有できます。</string>
+    <string name="main_mediaRpc_details">AXIONは、再生中の曲や動画などのメディアアクティビティをDiscordに共有できます。</string>
     <string name="main_customRpc">カスタムRPC</string>
     <string name="main_consoleRpc">コンソールRPC</string>
-    <string name="main_consoleRpc_details">Kizzyは、定義済みのプリセットを使ってDiscordにプレゼンスを設定できます。</string>
+    <string name="main_consoleRpc_details">AXIONは、定義済みのプリセットを使ってDiscordにプレゼンスを設定できます。</string>
     <string name="main_experimentalRpc">実験的RPC</string>
-    <string name="main_experimentalRpc_details">実験的RPCは、アプリRPCとメディアRPCを自動で切り替え続けるKizzyの機能です。</string>
-    <string name="main_customRpc_details">Kizzyでは、Discord向けのリッチプレゼンスを自由にカスタマイズして作成できます。</string>
+    <string name="main_experimentalRpc_details">実験的RPCは、アプリRPCとメディアRPCを自動で切り替え続けるAXIONの機能です。</string>
+    <string name="main_customRpc_details">AXIONでは、Discord向けのリッチプレゼンスを自由にカスタマイズして作成できます。</string>
     <string name="main_comingSoon">近日公開</string>
     <string name="exit">終了</string>
     <string name="logs">ログ</string>
@@ -129,7 +129,7 @@
     <string name="yes">はい</string>
     <string name="user_profile_error">ユーザープロフィールを更新できませんでした:</string>
     <string name="no_internet_user_profile">インターネット接続がありません。しばらくしてから再試行してください。</string>
-    <string name="user_profile_rpc_name">KIZZY RICH PRESENCEを使用中</string>
+    <string name="user_profile_rpc_name">AXION RICH PRESENCEを使用中</string>
     <string name="user_profile_bio">自己紹介</string>
     <string name="user_profile_special_button">特殊ボタン</string>
     <string name="user_profile">ユーザープロフィール</string>

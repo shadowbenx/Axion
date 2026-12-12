@@ -19,12 +19,24 @@ import androidx.activity.viewModels
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.wrapContentHeight
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import androidx.navigation.NavController
 import com.google.accompanist.navigation.animation.AnimatedNavHost
 import com.google.accompanist.navigation.animation.rememberAnimatedNavController
 import com.my.kizzy.domain.model.toVersion
@@ -71,11 +83,29 @@ internal fun ComponentActivity.Kizzy(
     usageAccessStatus: MutableState<Boolean>,
     notificationListenerAccess: MutableState<Boolean>,
 ) {
-    Scaffold()
-    {
-        val navController = rememberAnimatedNavController()
+    val navController = rememberAnimatedNavController()
+
+    DisposableEffect(navController) {
+        var isFirstDestination = true
+        val destinationListener = NavController.OnDestinationChangedListener { _, _, _ ->
+            if (isFirstDestination) {
+                isFirstDestination = false
+            } else {
+                AdMobController.showIfEligible(this@Kizzy)
+            }
+        }
+        navController.addOnDestinationChangedListener(destinationListener)
+        onDispose {
+            navController.removeOnDestinationChangedListener(destinationListener)
+        }
+    }
+
+    Scaffold(
+        bottomBar = { BannerAdView() }
+    ) { innerPadding ->
         AnimatedNavHost(
             navController = navController,
+            modifier = Modifier.padding(innerPadding),
             startDestination = if (Prefs[Prefs.IS_FIRST_LAUNCHED, true]) Routes.SETUP else Routes.HOME
         ) {
             animatedComposable(Routes.SETUP) {
@@ -284,6 +314,45 @@ internal fun ComponentActivity.Kizzy(
                     onEvent = experimentalRpcViewModel.value::onEvent,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun BannerAdView() {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val screenWidth = configuration.screenWidthDp
+
+    val adView = remember(context) {
+        AdView(context).apply {
+            adUnitId = AdMobController.bannerAdUnitId
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(adView, screenWidth) {
+        if (screenWidth > 0) {
+            adView.setAdSize(
+                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
+                    context,
+                    screenWidth
+                )
+            )
+            adView.loadAd(AdRequest.Builder().build())
+        }
+    }
+
+    AndroidView(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight(),
+        factory = { adView },
+        update = { }
+    )
+
+    DisposableEffect(adView) {
+        onDispose {
+            adView.destroy()
         }
     }
 }

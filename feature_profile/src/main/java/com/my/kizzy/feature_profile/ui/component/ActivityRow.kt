@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.my.kizzy.domain.model.rpc.RpcConfig
 import com.my.kizzy.resources.R
-import com.my.kizzy.ui.theme.DISCORD_BLURPLE
+import com.my.kizzy.ui.theme.AXION_PURPLE
 import kotlinx.coroutines.delay
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -101,7 +101,7 @@ fun ActivityRow(
                 modifier = Modifier
                     .size(70.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(DISCORD_BLURPLE),
+                    .background(AXION_PURPLE),
                 contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
@@ -118,7 +118,7 @@ fun ActivityRow(
                     else
                         Modifier
                             .size(48.dp)
-                            .background(DISCORD_BLURPLE, RoundedCornerShape(6.dp))
+                            .background(AXION_PURPLE, RoundedCornerShape(6.dp))
                 )
                 if (!rpcConfig?.smallImg.isNullOrEmpty()) {
                     AsyncImage(
@@ -236,7 +236,7 @@ fun ActivityRow(
                         .clip(RoundedCornerShape(10.dp))
                         .fillMaxWidth(sliderPosition)
                         .height(4.dp)
-                        .background(DISCORD_BLURPLE)
+                        .background(AXION_PURPLE)
                 )
             }
             Row(

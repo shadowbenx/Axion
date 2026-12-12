@@ -1,13 +1,14 @@
 name: AXION Build
 
-# Run from the Actions tab: "AXION Build" -> "Run workflow".
-# Builds a signed release APK + AAB when the keystore secrets exist,
-# otherwise builds a debug APK (test ads) so you still get a compile check.
-# Nothing is published. Download files from the run's Artifacts section.
-# The tail of the Gradle log is copied to the "ci-logs" branch for debugging.
+# Builds on every master update and can also be run manually.
+# Uses production signing only when release signing secrets exist; otherwise
+# creates a debug APK with Google's official test ad units.
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - master
 
 permissions:
   contents: write
@@ -18,7 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'

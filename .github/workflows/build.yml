@@ -79,6 +79,6 @@ jobs:
           git checkout --orphan ci-logs
           git rm -rf . -q
           cp /tmp/ci/* .
-          git add -A
+          git add info.txt build-tail.log errors.log
           git commit -qm "ci log for run ${{ github.run_id }}"
           git push -f origin ci-logs

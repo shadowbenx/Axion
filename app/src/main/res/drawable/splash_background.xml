@@ -8,5 +8,5 @@
     <item
         android:drawable="@drawable/axion_logo"
         android:gravity="center"
-        android:width="220dp" />
+        android:width="237dp" />
 </layer-list>

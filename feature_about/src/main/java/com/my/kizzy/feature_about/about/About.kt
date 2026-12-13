@@ -75,15 +75,6 @@ fun About(
             }
             item {
                 SettingItem(
-                    title = "AXION Website",
-                    description = "Visit the official AXION website",
-                    icon = Icons.Outlined.Language
-                ) {
-                    openUrl("https://axion.site.je/how-it-works.html")
-                }
-            }
-            item {
-                SettingItem(
                     title = stringResource(id = R.string.github_readme),
                     description = stringResource(id = R.string.github_readme_desc),
                     icon = Icons.Outlined.Description

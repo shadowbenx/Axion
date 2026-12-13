@@ -31,6 +31,9 @@ class Routes {
         const val EXPERIMENTAL_RPC = "experimental_rpc"
         const val EXPERIMENTAL_RPC_APPS = "experimental_rpc_apps"
 
+        /* Weekly recap */
+        const val WEEKLY_RECAP = "weekly_recap"
+
         /* Settings Screens */
         const val LANGUAGES = "languages"
         const val STYLE_AND_APPEARANCE = "style_and_appearance"

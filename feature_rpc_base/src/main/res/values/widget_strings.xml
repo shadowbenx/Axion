@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_status_name">AXION Toggle</string>
+    <string name="widget_status_desc">Turn AXION on or off from your home screen</string>
+    <string name="widget_mode_name">AXION Mode</string>
+    <string name="widget_mode_desc">Shows which sharing mode is active</string>
+    <string name="widget_week_name">AXION Weekly Total</string>
+    <string name="widget_week_desc">Your screen time for the last 7 days</string>
+    <string name="widget_topapp_name">AXION Top App</string>
+    <string name="widget_topapp_desc">The app you used most this week</string>
+    <string name="widget_today_name">AXION Today</string>
+    <string name="widget_today_desc">Your screen time today</string>
+</resources>

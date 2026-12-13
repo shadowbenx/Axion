@@ -115,6 +115,7 @@
     <string name="main_experimentalRpc_details">Experimental RPC is a feature in AXION that constantly switches between Apps RPC and Media RPC.</string>
     <string name="main_customRpc_details">AXION allows you to create your own fully customisable rich presence for Discord.</string>
     <string name="main_comingSoon">Coming Soon</string>
+    <string name="main_weeklyRecap">Weekly Recap</string>
     <string name="exit">Exit</string>
     <string name="logs">Logs</string>
     <string name="drawer_subtitle_help">HELP</string>

@@ -11,9 +11,9 @@ permissions:
   contents: write
 
 env:
-  RELEASE_TAG: v2.0.0
-  RELEASE_TITLE: AXION v2.0.0
-  APK_NAME: AXION-v2.apk
+  RELEASE_TAG: v2.1.2
+  RELEASE_TITLE: AXION v2.1.2
+  APK_NAME: AXION-v2.1.2.apk
   MAX_BYTES: 31457280 # 30 MB
 
 jobs:
@@ -53,7 +53,7 @@ jobs:
           AXION_KEY_ALIAS: axion
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease bundleRelease --no-daemon
 
       - name: Collect and verify APK
         run: |
@@ -69,11 +69,18 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs "$APK_NAME"
 
+      - name: Collect AAB for Google Play
+        run: |
+          AAB=$(find app/build/outputs/bundle/release -name '*.aab' | head -n 1)
+          test -n "$AAB" && cp "$AAB" AXION-v2.1.2.aab
+
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AXION-v2
-          path: AXION-v2.apk
+          name: AXION-v2.1.2
+          path: |
+            AXION-v2.1.2.apk
+            AXION-v2.1.2.aab
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -83,4 +90,4 @@ jobs:
           gh release create "$RELEASE_TAG" "$APK_NAME" \
             --target "$GITHUB_SHA" \
             --title "$RELEASE_TITLE" \
-            --notes "AXION v2.0.0: new AXION branding and dark purple and black interface. Download AXION-v2.apk below and install it on your Android phone."
+            --notes "AXION v2.1.2: weekly recap with sharing, 5 home-screen widgets, and ads fixes. Download AXION-v2.1.2.apk below and install it on your Android phone."

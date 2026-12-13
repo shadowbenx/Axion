@@ -70,6 +70,7 @@ import com.my.kizzy.feature_settings.style.Appearance
 import com.my.kizzy.feature_settings.style.DarkThemePreferences
 import com.my.kizzy.feature_startup.StartUp
 import com.my.kizzy.navigation.Routes
+import com.my.kizzy.feature_home.recap.WeeklyRecapScreen
 import com.my.kizzy.navigation.animatedComposable
 import com.my.kizzy.preference.Prefs
 import xyz.dead8309.feature_experimental_rpc.ExperimentalRpcScreen
@@ -172,6 +173,9 @@ internal fun ComponentActivity.Kizzy(
                         navController.navigate(Routes.LOGS_SCREEN)
                     }
                 )
+            }
+            animatedComposable(Routes.WEEKLY_RECAP) {
+                WeeklyRecapScreen(onBackPressed = { navController.popBackStack() })
             }
             animatedComposable(Routes.APPS_DETECTION) {
                 val viewModel by viewModels<AppsScreenViewModel>()

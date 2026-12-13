@@ -35,7 +35,7 @@ import com.my.kizzy.feature_about.BuildConfig
 const val github_Repository = "https://github.com/shadowbenx/Axion"
 const val github_Release = "$github_Repository/releases"
 const val github_Issues = "$github_Repository/issues/new"
-const val github_privacy_policy = "$github_Repository/blob//master/TERMS_OF_SERVICE.md"
+const val github_privacy_policy = "https://shadowbenx.github.io/privacy.html"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +71,15 @@ fun About(
                     icon = Icons.Outlined.PrivacyTip
                 ) {
                     uriHandler.openUri(github_privacy_policy)
+                }
+            }
+            item {
+                SettingItem(
+                    title = "AXION Website",
+                    description = "Visit the official AXION website",
+                    icon = Icons.Outlined.Language
+                ) {
+                    openUrl("https://axion.site.je/how-it-works.html")
                 }
             }
             item {

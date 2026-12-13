@@ -14,6 +14,11 @@ package com.my.kizzy
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
+import android.webkit.WebViewClient
+import android.webkit.WebView
+import android.webkit.WebResourceRequest
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -92,7 +97,7 @@ internal fun ComponentActivity.Kizzy(
             if (isFirstDestination) {
                 isFirstDestination = false
             } else {
-                AdMobController.showIfEligible(this@Kizzy)
+                // AdMob interstitial disabled: ads now come from the HilltopAds banner below.
             }
         }
         navController.addOnDestinationChangedListener(destinationListener)
@@ -322,41 +327,44 @@ internal fun ComponentActivity.Kizzy(
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun BannerAdView() {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val screenWidth = configuration.screenWidthDp
-
-    val adView = remember(context) {
-        AdView(context).apply {
-            adUnitId = AdMobController.bannerAdUnitId
-        }
-    }
-
-    androidx.compose.runtime.LaunchedEffect(adView, screenWidth) {
-        if (screenWidth > 0) {
-            adView.setAdSize(
-                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
-                    context,
-                    screenWidth
-                )
-            )
-            adView.loadAd(AdRequest.Builder().build())
-        }
-    }
-
+    // HilltopAds banner: the ad script lives on the verified AXION website page and is shown in a small WebView.
     AndroidView(
         modifier = Modifier
             .fillMaxWidth()
-            .wrapContentHeight(),
-        factory = { adView },
-        update = { }
+            .height(60.dp),
+        factory = { ctx ->
+            WebView(ctx).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.javaScriptCanOpenWindowsAutomatically = false
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest
+                    ): Boolean {
+                        // Taps on the ad open in the browser, never inside AXION.
+                        if (request.isForMainFrame && request.hasGesture()) {
+                            try {
+                                ctx.startActivity(
+                                    Intent(Intent.ACTION_VIEW, request.url)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } catch (_: Exception) {
+                            }
+                            return true
+                        }
+                        return false
+                    }
+                }
+                loadUrl("https://shadowbenx.github.io/banner.html")
+            }
+        },
+        onRelease = { it.destroy() }
     )
-
-    DisposableEffect(adView) {
-        onDispose {
-            adView.destroy()
-        }
-    }
 }

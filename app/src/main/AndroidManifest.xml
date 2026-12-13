@@ -29,6 +29,9 @@
         android:minSdkVersion="34" />
 
     <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true"
         android:name=".App"
         android:icon="@mipmap/ic_launcher"

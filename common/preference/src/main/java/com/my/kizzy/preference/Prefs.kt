@@ -22,7 +22,8 @@ import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.hours
 
 object Prefs {
-    val kv = MMKV.defaultMMKV()
+    // Opened in PreferenceConfig.apply() as an encrypted store.
+    lateinit var kv: MMKV
     operator fun set(key: String, value: Any?) =
         when (value) {
             is String? -> kv.encode(key, value)

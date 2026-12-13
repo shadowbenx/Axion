@@ -16,6 +16,13 @@ the media you are playing, console presets, or a fully custom presence.
 
 Get the latest APK from the [Releases page](https://github.com/shadowbenx/Axion/releases/latest).
 
+## Official links
+
+- Website: https://axion.xo.je
+- Discord: https://discord.gg/nz7txVDx9U
+- YouTube: https://youtube.com/@axionapp.offcial?si=fIDd64eKUwDUwu3-
+- X: https://x.com/axionapp_x
+
 ## Features
 
 - App detection, media, console, custom and experimental RPC

@@ -204,13 +204,13 @@ private fun loadWeeklyUsage(context: Context): WeeklyUsage {
     }
     val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
     val entries: List<UsageStats> = manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, calendar.timeInMillis, now) ?: emptyList()
-    val totals = entries
+    val allTotals = entries
         .filter { it.totalTimeInForeground > 0L && it.packageName != context.packageName }
         .groupBy { it.packageName }
         .mapValues { (_, values) -> values.sumOf { it.totalTimeInForeground } }
         .toList()
         .sortedByDescending { it.second }
-        .take(8)
+    val totals = allTotals.take(8)
 
     val apps = totals.mapNotNull { (packageName, duration) ->
         try {
@@ -218,7 +218,7 @@ private fun loadWeeklyUsage(context: Context): WeeklyUsage {
             WeeklyAppUsage(context.packageManager.getApplicationLabel(info).toString(), duration)
         } catch (_: Exception) { null }
     }
-    return WeeklyUsage(totalMs = apps.sumOf { it.durationMs }, apps = apps)
+    return WeeklyUsage(totalMs = allTotals.sumOf { it.second }, apps = apps)
 }
 
 private fun formatWeeklyDuration(durationMs: Long): String {

@@ -11,8 +11,6 @@ android {
 
     defaultConfig {
         applicationId = "com.my.kizzy"
-        // Google sample App ID is used in debug builds; the real App ID is release-only.
-        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
         versionCode = libs.versions.version.code.get().toInt()
         versionName = libs.versions.version.name.get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -34,7 +32,6 @@ android {
     }
     buildTypes {
         release {
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-3449812173238940~1437919646"
             isShrinkResources = true
             isMinifyEnabled = true
             if (!System.getenv("AXION_KEYSTORE_FILE").isNullOrEmpty()) {
@@ -56,7 +53,6 @@ android {
     }
 }
 configurations.all {
-    // Keep Kotlin stdlib at the project's compiler version (AdMob 25.x pulled in 2.x and broke the build).
     resolutionStrategy {
         force("org.jetbrains.kotlin:kotlin-stdlib:1.9.23")
         force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.23")
@@ -64,7 +60,6 @@ configurations.all {
     }
 }
 dependencies {
-    implementation(libs.google.mobile.ads)
     implementation (projects.domain)
     implementation (projects.theme)
     implementation (projects.featureStartup)

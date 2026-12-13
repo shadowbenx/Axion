@@ -148,7 +148,7 @@ fun SettingsDrawer(
                         title = stringResource(id = R.string.drawer_faq),
                         icon = Icons.AutoMirrored.Rounded.HelpOutline
                     ) {
-                        uriHandler.openUri("https://kizzy.vercel.app/#FAQ")
+                        uriHandler.openUri("https://axion.xo.je")
                     }
                 }
                 item {

@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - master
+      - axion-v1.1.1
 
 permissions:
   contents: write

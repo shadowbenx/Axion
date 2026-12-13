@@ -16,6 +16,7 @@ class Routes {
     companion object {
         /* Home Screen */
         const val HOME = "home"
+        const val WEEKLY_RECAP = "weekly_recap"
 
         /* Onboarding/Setup Screen */
         const val SETUP = "setup"

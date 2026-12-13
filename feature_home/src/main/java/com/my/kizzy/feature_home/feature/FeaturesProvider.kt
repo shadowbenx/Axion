@@ -153,8 +153,10 @@ fun homeFeaturesProvider(
             featureDocsLink = ToolTipContent.EXPERIMENTAL_RPC_DOCS_LINK
         ),
         HomeFeature(
-            title = stringResource(id = R.string.main_comingSoon),
-            icon = R.drawable.ic_info,
+            title = "Weekly Recap",
+            icon = R.drawable.ic_weekly_recap,
+            route = Routes.WEEKLY_RECAP,
+            onClick = { navigateTo(it) },
             shape = RoundedCornerShape(20.dp, 44.dp, 20.dp, 44.dp),
             showSwitch = false
         )

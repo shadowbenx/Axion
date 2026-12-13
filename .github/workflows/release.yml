@@ -1,19 +1,22 @@
 name: AXION Release
 
 # Run this from the Actions tab: "AXION Release" -> "Run workflow".
-# It builds a signed RELEASE apk, names it AXION-v2.apk, checks it is 30 MB or less,
-# and publishes it as GitHub release v2.0.0 ("AXION v2.0.0").
+# It builds a signed RELEASE apk, names it AXION.apk, checks it is 30 MB or less,
+# and publishes it as GitHub release v1.1.1 ("AXION").
 
 on:
+  push:
+    branches:
+      - axion-v1.1.1
   workflow_dispatch:
 
 permissions:
   contents: write
 
 env:
-  RELEASE_TAG: v2.0.0
-  RELEASE_TITLE: AXION v2.0.0
-  APK_NAME: AXION-v2.apk
+  RELEASE_TAG: v1.1.1
+  RELEASE_TITLE: AXION
+  APK_NAME: AXION.apk
   MAX_BYTES: 31457280 # 30 MB
 
 jobs:
@@ -72,7 +75,7 @@ jobs:
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AXION-v2
+          name: AXION-v1.1.1
           path: AXION-v2.apk
           if-no-files-found: error
 
@@ -83,4 +86,4 @@ jobs:
           gh release create "$RELEASE_TAG" "$APK_NAME" \
             --target "$GITHUB_SHA" \
             --title "$RELEASE_TITLE" \
-            --notes "AXION v2.0.0: new AXION branding and dark purple and black interface. Download AXION-v2.apk below and install it on your Android phone."
+            --notes "AXION v1.1.1. Download AXION.apk below and install it on your Android phone."

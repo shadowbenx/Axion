@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.height
 import android.webkit.WebViewClient
 import android.webkit.WebView
 import android.webkit.WebResourceRequest
+import android.webkit.WebChromeClient
+import android.webkit.CookieManager
+import android.webkit.WebSettings
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -335,9 +338,25 @@ private fun BannerAdView() {
         factory = { ctx ->
             WebView(ctx).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
+
+                // Ad networks commonly rely on third-party cookies and browser storage.
+                // Android WebView blocks third-party cookies by default on many versions.
+                CookieManager.getInstance().setAcceptCookie(true)
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
-                settings.javaScriptCanOpenWindowsAutomatically = false
+                settings.databaseEnabled = true
+                settings.loadsImagesAutomatically = true
+                settings.blockNetworkImage = false
+                settings.javaScriptCanOpenWindowsAutomatically = true
+                settings.setSupportMultipleWindows(false)
+                settings.cacheMode = WebSettings.LOAD_DEFAULT
+
+                // Let the ad network's JavaScript run with the same browser support
+                // expected by its hosted banner page.
+                webChromeClient = WebChromeClient()
+
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
                 webViewClient = object : WebViewClient() {

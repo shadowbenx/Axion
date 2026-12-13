@@ -12,6 +12,10 @@
 AXION lets you share what you are doing on your phone as a Discord Rich Presence: the app you are using,
 the media you are playing, console presets, or a fully custom presence.
 
+## Official Website
+
+[AXION Website](https://axion.site.je/how-it-works.html)
+
 ## Download
 
 Get the latest APK from the [Releases page](https://github.com/shadowbenx/Axion/releases/latest).

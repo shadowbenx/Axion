@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24"
-    android:tint="?attr/colorControlNormal">
+    android:tint="?android:attr/textColorSecondary">
     <path
         android:fillColor="#FF000000"
         android:pathData="M5,9.2h3L8,19L5,19ZM10.6,5h2.8L13.4,19h-2.8ZM16,13h3v6h-3Z" />

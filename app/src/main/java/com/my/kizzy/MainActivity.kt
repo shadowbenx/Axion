@@ -64,13 +64,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        AdMobController.onAppResumed()
         notificationListenerAccess.value = hasNotificationAccess()
         usageAccessStatus.value = hasUsageAccess()
     }
 
     override fun onPause() {
-        AdMobController.onAppPaused()
         super.onPause()
     }
 

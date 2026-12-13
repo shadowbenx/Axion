@@ -76,7 +76,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AXION-v1.1.1
-          path: AXION-v2.apk
+          path: AXION.apk
           if-no-files-found: error
 
       - name: Publish GitHub release

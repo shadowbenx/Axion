@@ -69,6 +69,7 @@ fun AppsRPC(
     updateAppEnabled: (String) -> Unit,
     onBackPressed: () -> Unit,
     hasUsageAccess: Boolean,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { it() },
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
         rememberTopAppBarState(),
@@ -151,21 +152,17 @@ fun AppsRPC(
                             isChecked = serviceEnabled,
                             enabled = hasUsageAccess
                         ) {
-                            serviceEnabled = !serviceEnabled
-                            when (serviceEnabled) {
-                                true -> {
+                            if (serviceEnabled) {
+                                serviceEnabled = false
+                                ctx.stopService(Intent(ctx, AppDetectionService::class.java))
+                            } else {
+                                onRewardedEnable {
+                                    serviceEnabled = true
                                     ctx.stopService(Intent(ctx, MediaRpcService::class.java))
                                     ctx.stopService(Intent(ctx, CustomRpcService::class.java))
                                     ctx.stopService(Intent(ctx, ExperimentalRpc::class.java))
                                     ctx.startService(Intent(ctx, AppDetectionService::class.java))
                                 }
-
-                                false -> ctx.stopService(
-                                    Intent(
-                                        ctx,
-                                        AppDetectionService::class.java
-                                    )
-                                )
                             }
                         }
                     }
@@ -182,7 +179,15 @@ fun AppsRPC(
                                 name = state.apps[i].name,
                                 pkg = state.apps[i].pkg,
                                 isChecked = state.enabledApps[state.apps[i].pkg] ?: false,
-                                onClick = { updateAppEnabled(state.apps[i].pkg) }
+                                onClick = {
+                                    val packageName = state.apps[i].pkg
+                                    val isEnabled = state.enabledApps[packageName] == true
+                                    if (isEnabled) {
+                                        updateAppEnabled(packageName)
+                                    } else {
+                                        onRewardedEnable { updateAppEnabled(packageName) }
+                                    }
+                                }
                             )
                         } else {
                             Spacer(modifier = Modifier.height(0.dp))

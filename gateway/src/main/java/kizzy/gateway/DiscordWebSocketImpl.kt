@@ -231,8 +231,17 @@ open class DiscordWebSocketImpl(
 
     override suspend fun sendActivity(presence: Presence) {
         // TODO : Figure out a better way to wait for socket to be connected to account
-        while (!isSocketConnectedToAccount()){
-            delay(10.milliseconds)
+        // Give up after a while so a failed connection cannot block the caller forever.
+        val ready = withTimeoutOrNull(15_000L) {
+            while (!isSocketConnectedToAccount()) {
+                delay(10.milliseconds)
+            }
+            true
+        }
+        if (ready == null) {
+            logger.e("Gateway", "Timed out waiting for Discord, will reconnect on the next update")
+            close()
+            return
         }
         logger.i("Gateway","Sending $PRESENCE_UPDATE")
         send(

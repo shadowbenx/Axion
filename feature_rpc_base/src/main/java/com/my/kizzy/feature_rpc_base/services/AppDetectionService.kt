@@ -18,7 +18,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.app.usage.UsageStats
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Intent
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
@@ -64,6 +64,9 @@ class AppDetectionService : Service() {
     private lateinit var restartPendingIntent: PendingIntent
 
     private var runningPackage = ""
+    private var foregroundPackage: String? = null
+    private var lastEventQueryTime = 0L
+    private var idleSince = 0L
     override fun onBind(intent: Intent): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == Constants.ACTION_STOP_SERVICE) {
@@ -112,13 +115,9 @@ class AppDetectionService : Service() {
 
         scope.launch {
             while (isActive) {
-                val queryUsageStats = getUsageStats()
-
-                if (queryUsageStats != null && queryUsageStats.size > 1) {
-                    val packageName = getLatestPackageName(queryUsageStats)
-                    if (packageName != null && packageName !in EXCLUDED_APPS) {
-                        handleValidPackage(packageName, enabledPackages, rpcButtons)
-                    }
+                val packageName = getForegroundPackage()
+                if (packageName != null && packageName !in EXCLUDED_APPS) {
+                    handleValidPackage(packageName, enabledPackages, rpcButtons)
                 }
                 delay(1000)
             }
@@ -135,22 +134,23 @@ class AppDetectionService : Service() {
         return Json.decodeFromString(rpcButtonsString)
     }
 
-    private fun getUsageStats(): List<UsageStats>? {
+    /** The app most recently brought to the front, read from the system's usage event log. */
+    private fun getForegroundPackage(): String? {
         val usageStatsManager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
-        val currentTimeMillis = System.currentTimeMillis()
-        return usageStatsManager.queryUsageStats(
-            UsageStatsManager.INTERVAL_DAILY,
-            currentTimeMillis - 10000,
-            currentTimeMillis
-        )
-    }
-
-    private fun getLatestPackageName(usageStats: List<UsageStats>): String? {
-        val treeMap: SortedMap<Long, UsageStats> = TreeMap()
-        for (usageStatsItem in usageStats) {
-            treeMap[usageStatsItem.lastTimeUsed] = usageStatsItem
+        val now = System.currentTimeMillis()
+        // Overlap the previous query, since events can be recorded slightly late.
+        val begin = if (lastEventQueryTime == 0L) now - 60 * 60 * 1000L else lastEventQueryTime - 5000L
+        val events = usageStatsManager.queryEvents(begin, now) ?: return foregroundPackage
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            // MOVE_TO_FOREGROUND has the same value as ACTIVITY_RESUMED and exists on API 27.
+            if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                foregroundPackage = event.packageName
+            }
         }
-        return treeMap.lastKey()?.let { treeMap[it]?.packageName }
+        lastEventQueryTime = now
+        return foregroundPackage
     }
 
     private suspend fun handleValidPackage(
@@ -158,10 +158,12 @@ class AppDetectionService : Service() {
         enabledPackages: List<String>,
         rpcButtons: RpcButtons,
     ) {
-        if (packageName in enabledPackages && packageName != runningPackage) {
+        if (packageName in enabledPackages && (packageName != runningPackage || !kizzyRPC.isRpcRunning())) {
             handleEnabledPackage(packageName, rpcButtons)
-            runningPackage = packageName
-        } else if (packageName != runningPackage) {
+            // Only mark as shown if Discord is connected, so a failure is retried.
+            if (kizzyRPC.isRpcRunning()) runningPackage = packageName
+            idleSince = 0L
+        } else if (packageName !in enabledPackages) {
             handleDisabledPackage()
             runningPackage = ""
         }
@@ -177,6 +179,7 @@ class AppDetectionService : Service() {
             setStartTimestamps(System.currentTimeMillis())
             setStatus(activityStatus)
             setLargeImage(appIcon)
+            clearButtons()
 
             if (Prefs[Prefs.USE_RPC_BUTTONS, false]) {
                 with(rpcButtons) {
@@ -214,11 +217,15 @@ class AppDetectionService : Service() {
         )
     }
 
-    private fun handleDisabledPackage() {
-        if (kizzyRPC.isRpcRunning()) {
+    private suspend fun handleDisabledPackage() {
+        val now = System.currentTimeMillis()
+        if (idleSince == 0L) {
+            idleSince = now
+            if (kizzyRPC.isRpcRunning()) kizzyRPC.clearActivity()
+            notificationManager.notify(Constants.NOTIFICATION_ID, createDefaultNotification())
+        } else if (now - idleSince > IDLE_DISCONNECT_MS && kizzyRPC.isRpcRunning()) {
             kizzyRPC.closeRPC()
         }
-        notificationManager.notify(Constants.NOTIFICATION_ID, createDefaultNotification())
     }
 
     private fun createDefaultNotification(): Notification {
@@ -247,6 +254,7 @@ class AppDetectionService : Service() {
     }
 
     companion object {
+        private const val IDLE_DISCONNECT_MS = 5 * 60 * 1000L
         val EXCLUDED_APPS = listOf("com.my.kizzy", "com.discord")
     }
 }

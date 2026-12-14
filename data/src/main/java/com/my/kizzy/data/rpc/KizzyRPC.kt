@@ -54,6 +54,18 @@ class KizzyRPC(
         discordWebSocket.close()
     }
 
+    /** Removes the activity from the profile but keeps the Gateway connected. */
+    suspend fun clearActivity() {
+        discordWebSocket.sendActivity(
+            Presence(activities = emptyList(), afk = true, since = null, status = status)
+        )
+    }
+
+    fun clearButtons() {
+        buttons.clear()
+        buttonUrl.clear()
+    }
+
     fun isRpcRunning(): Boolean {
         return discordWebSocket.isWebSocketConnected()
     }

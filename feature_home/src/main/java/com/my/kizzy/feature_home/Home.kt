@@ -94,6 +94,7 @@ fun Home(
     navigateToAbout: () -> Unit,
     navigateToRpcSettings: () -> Unit,
     navigateToLogsScreen: () -> Unit,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { onRewardEarned -> onRewardEarned() },
 ) {
     val ctx = LocalContext.current
     var homeItems by remember {
@@ -252,9 +253,12 @@ fun Home(
                     )
                 }
                 item {
-                    Features(homeItems) {
+                    Features(
+                        homeItems = homeItems,
+                        onRewardedEnable = onRewardedEnable
+                    ) { index ->
                         homeItems = homeItems.mapIndexed { j, item ->
-                            if (it == j) {
+                            if (index == j) {
                                 item.copy(isChecked = !item.isChecked)
                             } else {
                                 if (item.isChecked) {

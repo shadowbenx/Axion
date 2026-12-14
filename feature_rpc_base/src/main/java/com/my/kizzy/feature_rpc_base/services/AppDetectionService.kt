@@ -49,6 +49,7 @@ class AppDetectionService : Service() {
     private var lastProcessCheckAt = 0L
     private var checkedPackage = ""
     private var selectedProcessIsAlive = false
+    private var lastRpcRecoveryAt = 0L
     private var detectionJob: Job? = null
 
     override fun onBind(intent: Intent): IBinder? = null
@@ -115,6 +116,7 @@ class AppDetectionService : Service() {
                         selectedPackageMissingSince = 0L
                         checkedPackage = ""
                         runningPackage = ""
+                        lastRpcRecoveryAt = 0L
                         handleDisabledPackage()
                     }
 
@@ -127,9 +129,13 @@ class AppDetectionService : Service() {
 
                         if (selectedProcessIsAlive) {
                             selectedPackageMissingSince = 0L
-                            if (selectedPackage != runningPackage || !kizzyRPC.isRpcRunning()) {
+                            if (selectedPackage != runningPackage) {
                                 handleEnabledPackage(selectedPackage, getRpcButtons())
                                 runningPackage = selectedPackage
+                                lastRpcRecoveryAt = now
+                            } else if (!kizzyRPC.isRpcRunning() && now - lastRpcRecoveryAt >= 5_000L) {
+                                handleEnabledPackage(selectedPackage, getRpcButtons())
+                                lastRpcRecoveryAt = now
                             }
                         } else {
                             if (selectedPackageMissingSince == 0L) {
@@ -140,6 +146,7 @@ class AppDetectionService : Service() {
                                 checkedPackage = ""
                                 selectedProcessIsAlive = false
                                 runningPackage = ""
+                                lastRpcRecoveryAt = 0L
                                 handleDisabledPackage()
                             }
                         }

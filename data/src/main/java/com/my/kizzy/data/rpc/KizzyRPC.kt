@@ -54,6 +54,24 @@ class KizzyRPC(
         discordWebSocket.close()
     }
 
+    /**
+     * Remove the current activity while keeping the Gateway session alive.
+     * This makes the next foreground-app change much faster because it can reuse
+     * the existing Discord connection instead of reconnecting and waiting for READY.
+     */
+    suspend fun clearRPC() {
+        if (discordWebSocket.isWebSocketConnected()) {
+            discordWebSocket.sendActivity(
+                Presence(
+                    activities = emptyList(),
+                    afk = true,
+                    since = 0L,
+                    status = status ?: "online"
+                )
+            )
+        }
+    }
+
     fun isRpcRunning(): Boolean {
         return discordWebSocket.isWebSocketConnected()
     }

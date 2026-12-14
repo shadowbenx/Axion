@@ -1,37 +1,26 @@
 package com.my.kizzy
 
 import android.app.Activity
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
-import com.unity3d.ads.AdExpiredListener
-import com.unity3d.ads.BannerAd
-import com.unity3d.ads.BannerLoadConfiguration
-import com.unity3d.ads.BannerLoadListener
-import com.unity3d.ads.BannerShowListener
-import com.unity3d.ads.BannerSize
-import com.unity3d.ads.InitializationConfiguration
-import com.unity3d.ads.InitializationListener
-import com.unity3d.ads.InterstitialAd
-import com.unity3d.ads.InterstitialLoadListener
-import com.unity3d.ads.InterstitialShowListener
-import com.unity3d.ads.LoadConfiguration
-import com.unity3d.ads.RewardedAd
-import com.unity3d.ads.RewardedLoadListener
-import com.unity3d.ads.RewardedShowListener
-import com.unity3d.ads.ShowConfiguration
-import com.unity3d.ads.ShowFinishState
+import com.unity3d.ads.BannerErrorInfo
+import com.unity3d.ads.BannerView
+import com.unity3d.ads.IUnityAdsInitializationListener
+import com.unity3d.ads.IUnityAdsLoadListener
+import com.unity3d.ads.IUnityAdsShowListener
 import com.unity3d.ads.UnityAds
-import com.unity3d.ads.UnityAdsError
-import com.unity3d.ads.UnityAdsExperimental
+import com.unity3d.ads.UnityAdsLoadOptions
+import com.unity3d.ads.UnityAdsShowOptions
+import com.unity3d.ads.UnityBannerSize
 
 /**
- * Direct Unity Ads integration for AXION.
+ * Unity Ads integration for AXION using the stable 4.18 Android API.
  * Debug builds use Unity test mode; release builds use the configured live placements.
  */
-@OptIn(UnityAdsExperimental::class)
 internal object UnityAdsController {
     private const val GAME_ID = "800529649"
     private const val BANNER_PLACEMENT_ID = "BP_Banner_Android"
@@ -40,19 +29,21 @@ internal object UnityAdsController {
     private const val INTERSTITIAL_COOLDOWN_MS = 120_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var appContext: Context? = null
     private var initializationStarted = false
     @Volatile private var initialized = false
 
-    private var bannerAd: BannerAd? = null
-    private var isLoadingBanner = false
+    private var bannerView: BannerView? = null
+    private var bannerActivity: Activity? = null
+    private var bannerLoading = false
     private val pendingBannerCallbacks = mutableListOf<(View?) -> Unit>()
 
-    private var interstitialAd: InterstitialAd? = null
-    private var isLoadingInterstitial = false
+    private var interstitialLoaded = false
+    private var interstitialLoading = false
     private var lastInterstitialShownAt = 0L
 
-    private var rewardedAd: RewardedAd? = null
-    private var isLoadingRewarded = false
+    private var rewardedLoaded = false
+    private var rewardedLoading = false
     private var pendingRewardShow: PendingRewardShow? = null
 
     private data class PendingRewardShow(
@@ -61,139 +52,175 @@ internal object UnityAdsController {
         val onUnavailable: () -> Unit
     )
 
-    fun initialize() {
+    fun initialize(context: Context) {
         synchronized(this) {
+            appContext = context.applicationContext
             if (initializationStarted) return
             initializationStarted = true
         }
 
-        // Use contextual ads until an explicit consent flow is added.
-        UnityAds.nonBehavioral = true
-        val configuration = InitializationConfiguration.Builder(GAME_ID)
-            .withTestMode(BuildConfig.DEBUG)
-            .build()
-
-        UnityAds.initialize(configuration, InitializationListener { error ->
-            if (error != null) {
-                Log.e("AXION-UnityAds", "Initialization failed: ${error.message}")
-                val pending = synchronized(this) {
-                    initializationStarted = false
-                    pendingRewardShow.also { pendingRewardShow = null }
-                }
-                pending?.onUnavailable()
-                return@InitializationListener
-            }
-
-            initialized = true
-            Log.i("AXION-UnityAds", "Unity Ads initialized")
-            loadBannerIfNeeded()
-            preloadInterstitial()
-            preloadRewarded()
-        })
-    }
-
-    fun loadBanner(onLoaded: (View?) -> Unit) {
-        val existingView = synchronized(this) {
-            bannerAd?.view
-        }
-        if (existingView != null) {
-            mainHandler.post { onLoaded(existingView) }
-            return
-        }
-
-        synchronized(this) {
-            pendingBannerCallbacks += onLoaded
-        }
-        loadBannerIfNeeded()
-    }
-
-    private fun loadBannerIfNeeded() {
-        if (!initialized) {
-            initialize()
-            return
-        }
-        synchronized(this) {
-            if (!initialized || isLoadingBanner || bannerAd != null) return
-            isLoadingBanner = true
-        }
-
-        val showListener = object : BannerShowListener {
-            override fun onBannerShown(bannerAd: BannerAd) = Unit
-            override fun onBannerClicked(bannerAd: BannerAd) = Unit
-            override fun onBannerFailedToShow(bannerAd: BannerAd, error: UnityAdsError) {
-                Log.e("AXION-UnityAds", "Banner failed to show: ${error.message}")
-            }
-        }
-        val configuration = BannerLoadConfiguration.Builder(
-            BANNER_PLACEMENT_ID,
-            BannerSize(320, 50)
-        ).withListener(showListener).build()
-
-        BannerAd.load(configuration, BannerLoadListener { loadedAd, error ->
-            val callbacks = synchronized(this) {
-                isLoadingBanner = false
-                if (loadedAd != null) bannerAd = loadedAd
-                pendingBannerCallbacks.toList().also { pendingBannerCallbacks.clear() }
-            }
-            if (error != null) {
-                Log.e("AXION-UnityAds", "Banner load failed: ${error.message}")
-            }
-            val view = loadedAd?.view
-            callbacks.forEach { callback -> mainHandler.post { callback(view) } }
-        })
-    }
-
-    fun preloadInterstitial() {
-        if (!initialized) {
-            initialize()
-            return
-        }
-        synchronized(this) {
-            if (!initialized || interstitialAd != null || isLoadingInterstitial) return
-            isLoadingInterstitial = true
-        }
-
-        InterstitialAd.load(
-            LoadConfiguration.Builder(INTERSTITIAL_PLACEMENT_ID).build(),
-            InterstitialLoadListener { loadedAd, error ->
-                synchronized(this) {
-                    isLoadingInterstitial = false
-                    interstitialAd = loadedAd
-                }
-                if (error != null) {
-                    Log.w("AXION-UnityAds", "Interstitial load failed: ${error.message}")
-                }
-                loadedAd?.onAdExpired = AdExpiredListener {
-                    synchronized(this) {
-                        if (interstitialAd === it) interstitialAd = null
-                    }
+        UnityAds.initialize(
+            context.applicationContext,
+            GAME_ID,
+            BuildConfig.DEBUG,
+            object : IUnityAdsInitializationListener {
+                override fun onInitializationComplete() {
+                    initialized = true
+                    Log.i("AXION-UnityAds", "Unity Ads initialized")
                     preloadInterstitial()
+                    preloadRewarded()
+                    bannerActivity?.let { loadBannerIfNeeded(it) }
+                }
+
+                override fun onInitializationFailed(
+                    error: UnityAds.UnityAdsInitializationError,
+                    message: String
+                ) {
+                    Log.e("AXION-UnityAds", "Initialization failed: $error - $message")
+                    val callbacks = synchronized(this@UnityAdsController) {
+                        initializationStarted = false
+                        val pending = pendingRewardShow.also { pendingRewardShow = null }
+                        val banners = pendingBannerCallbacks.toList().also {
+                            pendingBannerCallbacks.clear()
+                        }
+                        pending to banners
+                    }
+                    callbacks.first?.onUnavailable()
+                    callbacks.second.forEach { callback ->
+                        mainHandler.post { callback(null) }
+                    }
                 }
             }
         )
     }
 
-    /**
-     * Shows an interstitial when one is ready. Navigation continues immediately when
-     * an ad is unavailable, and a cooldown prevents repeated full-screen interruptions.
-     */
+    fun loadBanner(activity: Activity, onLoaded: (View?) -> Unit) {
+        val existing = synchronized(this) { bannerView }
+        if (existing != null) {
+            mainHandler.post { onLoaded(existing) }
+            return
+        }
+
+        synchronized(this) {
+            bannerActivity = activity
+            pendingBannerCallbacks += onLoaded
+        }
+        if (!initialized) {
+            initialize(activity.applicationContext)
+            return
+        }
+        loadBannerIfNeeded(activity)
+    }
+
+    private fun loadBannerIfNeeded(activity: Activity) {
+        synchronized(this) {
+            if (!initialized || bannerLoading || bannerView != null) return
+            bannerLoading = true
+            bannerActivity = activity
+        }
+
+        val banner = BannerView(
+            activity,
+            BANNER_PLACEMENT_ID,
+            UnityBannerSize(320, 50)
+        )
+        banner.setListener(object : BannerView.IListener {
+            override fun onBannerLoaded(bannerAdView: BannerView) {
+                val callbacks = synchronized(this@UnityAdsController) {
+                    bannerLoading = false
+                    bannerView = bannerAdView
+                    pendingBannerCallbacks.toList().also { pendingBannerCallbacks.clear() }
+                }
+                callbacks.forEach { callback ->
+                    mainHandler.post { callback(bannerAdView) }
+                }
+            }
+
+            override fun onBannerShown(bannerAdView: BannerView) = Unit
+            override fun onBannerClick(bannerAdView: BannerView) = Unit
+
+            override fun onBannerFailedToLoad(
+                bannerAdView: BannerView,
+                errorInfo: BannerErrorInfo
+            ) {
+                Log.w("AXION-UnityAds", "Banner load failed: ${errorInfo.errorMessage}")
+                val callbacks = synchronized(this@UnityAdsController) {
+                    bannerLoading = false
+                    pendingBannerCallbacks.toList().also { pendingBannerCallbacks.clear() }
+                }
+                callbacks.forEach { callback -> mainHandler.post { callback(null) } }
+                bannerAdView.destroy()
+            }
+
+            override fun onBannerLeftApplication(bannerView: BannerView) = Unit
+        })
+        banner.load()
+    }
+
+    fun destroyBanner() {
+        val oldBanner = synchronized(this) {
+            val current = bannerView
+            bannerView = null
+            bannerActivity = null
+            current
+        }
+        oldBanner?.destroy()
+    }
+
+    fun preloadInterstitial() {
+        if (!initialized) {
+            appContext?.let { initialize(it) }
+            return
+        }
+        synchronized(this) {
+            if (interstitialLoaded || interstitialLoading) return
+            interstitialLoading = true
+        }
+
+        UnityAds.load(
+            INTERSTITIAL_PLACEMENT_ID,
+            UnityAdsLoadOptions(),
+            object : IUnityAdsLoadListener {
+                override fun onUnityAdsAdLoaded(placementId: String) {
+                    synchronized(this@UnityAdsController) {
+                        interstitialLoading = false
+                        interstitialLoaded = true
+                    }
+                }
+
+                override fun onUnityAdsFailedToLoad(
+                    placementId: String,
+                    error: UnityAds.UnityAdsLoadError,
+                    message: String
+                ) {
+                    synchronized(this@UnityAdsController) {
+                        interstitialLoading = false
+                        interstitialLoaded = false
+                    }
+                    Log.w("AXION-UnityAds", "Interstitial load failed: $error - $message")
+                }
+            }
+        )
+    }
+
     fun showInterstitial(activity: Activity, onFinished: () -> Unit) {
         val now = SystemClock.elapsedRealtime()
-        val ad = synchronized(this) {
-            if (now - lastInterstitialShownAt < INTERSTITIAL_COOLDOWN_MS) {
-                null
+        val shouldShow = synchronized(this) {
+            if (now - lastInterstitialShownAt < INTERSTITIAL_COOLDOWN_MS || !interstitialLoaded) {
+                false
             } else {
-                interstitialAd.also { interstitialAd = null }
+                interstitialLoaded = false
+                lastInterstitialShownAt = now
+                true
             }
         }
 
-        if (ad == null || activity.isFinishing || activity.isDestroyed) {
+        if (!shouldShow || activity.isFinishing || activity.isDestroyed) {
             preloadInterstitial()
             onFinished()
             return
         }
 
-        lastInterstitialShownAt = now
         var continued = false
         fun continueOnce() {
             if (!continued) {
@@ -203,17 +230,27 @@ internal object UnityAdsController {
             }
         }
 
-        ad.show(
+        UnityAds.show(
             activity,
-            ShowConfiguration.Builder().build(),
-            object : InterstitialShowListener {
-                override fun onStarted(unityAd: InterstitialAd) = Unit
-                override fun onClicked(unityAd: InterstitialAd) = Unit
-                override fun onCompleted(unityAd: InterstitialAd, state: ShowFinishState) {
+            INTERSTITIAL_PLACEMENT_ID,
+            UnityAdsShowOptions(),
+            object : IUnityAdsShowListener {
+                override fun onUnityAdsShowFailure(
+                    placementId: String,
+                    error: UnityAds.UnityAdsShowError,
+                    message: String
+                ) {
+                    Log.e("AXION-UnityAds", "Interstitial show failed: $error - $message")
                     continueOnce()
                 }
-                override fun onFailed(unityAd: InterstitialAd, error: UnityAdsError) {
-                    Log.e("AXION-UnityAds", "Interstitial show failed: ${error.message}")
+
+                override fun onUnityAdsShowStart(placementId: String) = Unit
+                override fun onUnityAdsShowClick(placementId: String) = Unit
+
+                override fun onUnityAdsShowComplete(
+                    placementId: String,
+                    state: UnityAds.UnityAdsShowCompletionState
+                ) {
                     continueOnce()
                 }
             }
@@ -222,45 +259,45 @@ internal object UnityAdsController {
 
     fun preloadRewarded() {
         if (!initialized) {
-            initialize()
+            appContext?.let { initialize(it) }
             return
         }
         synchronized(this) {
-            if (!initialized || rewardedAd != null || isLoadingRewarded) return
-            isLoadingRewarded = true
+            if (rewardedLoaded || rewardedLoading) return
+            rewardedLoading = true
         }
 
-        RewardedAd.load(
-            LoadConfiguration.Builder(REWARDED_PLACEMENT_ID).build(),
-            RewardedLoadListener { loadedAd, error ->
-                val pending = synchronized(this) {
-                    isLoadingRewarded = false
-                    if (loadedAd != null && pendingRewardShow == null) rewardedAd = loadedAd
-                    pendingRewardShow.also { pendingRewardShow = null }
-                }
-
-                if (error != null) {
-                    Log.w("AXION-UnityAds", "Rewarded load failed: ${error.message}")
-                }
-
-                loadedAd?.onAdExpired = AdExpiredListener {
-                    synchronized(this) {
-                        if (rewardedAd === it) rewardedAd = null
+        UnityAds.load(
+            REWARDED_PLACEMENT_ID,
+            UnityAdsLoadOptions(),
+            object : IUnityAdsLoadListener {
+                override fun onUnityAdsAdLoaded(placementId: String) {
+                    val pending = synchronized(this@UnityAdsController) {
+                        rewardedLoading = false
+                        rewardedLoaded = true
+                        pendingRewardShow.also { pendingRewardShow = null }
                     }
-                    preloadRewarded()
-                }
-
-                if (pending != null) {
-                    if (loadedAd == null) {
-                        pending.onUnavailable()
-                    } else {
+                    pending?.let {
                         showLoadedRewarded(
-                            pending.activity,
-                            loadedAd,
-                            pending.onRewardEarned,
-                            pending.onUnavailable
+                            it.activity,
+                            it.onRewardEarned,
+                            it.onUnavailable
                         )
                     }
+                }
+
+                override fun onUnityAdsFailedToLoad(
+                    placementId: String,
+                    error: UnityAds.UnityAdsLoadError,
+                    message: String
+                ) {
+                    val pending = synchronized(this@UnityAdsController) {
+                        rewardedLoading = false
+                        rewardedLoaded = false
+                        pendingRewardShow.also { pendingRewardShow = null }
+                    }
+                    Log.w("AXION-UnityAds", "Rewarded load failed: $error - $message")
+                    pending?.onUnavailable()
                 }
             }
         )
@@ -271,34 +308,27 @@ internal object UnityAdsController {
         onRewardEarned: () -> Unit,
         onUnavailable: () -> Unit
     ) {
-        val readyAd = synchronized(this) {
-            rewardedAd.also { rewardedAd = null }
-        }
-
-        if (readyAd != null) {
-            showLoadedRewarded(activity, readyAd, onRewardEarned, onUnavailable)
-            return
-        }
-
-        val accepted = synchronized(this) {
-            if (pendingRewardShow != null) {
+        val ready = synchronized(this) {
+            if (rewardedLoaded) {
+                rewardedLoaded = false
+                true
+            } else if (pendingRewardShow == null) {
+                pendingRewardShow = PendingRewardShow(activity, onRewardEarned, onUnavailable)
                 false
             } else {
-                pendingRewardShow = PendingRewardShow(activity, onRewardEarned, onUnavailable)
-                true
+                null
             }
         }
 
-        if (!accepted) {
-            onUnavailable()
-        } else {
-            preloadRewarded()
+        when (ready) {
+            true -> showLoadedRewarded(activity, onRewardEarned, onUnavailable)
+            false -> preloadRewarded()
+            null -> onUnavailable()
         }
     }
 
     private fun showLoadedRewarded(
         activity: Activity,
-        ad: RewardedAd,
         onRewardEarned: () -> Unit,
         onUnavailable: () -> Unit
     ) {
@@ -317,25 +347,34 @@ internal object UnityAdsController {
             }
         }
 
-        ad.show(
+        UnityAds.show(
             activity,
-            ShowConfiguration.Builder().build(),
-            object : RewardedShowListener {
-                override fun onStarted(unityAd: RewardedAd) = Unit
-                override fun onClicked(unityAd: RewardedAd) = Unit
-                override fun onRewarded(unityAd: RewardedAd) {
-                    if (!rewardGranted) {
-                        rewardGranted = true
-                        onRewardEarned()
-                    }
-                }
-                override fun onCompleted(unityAd: RewardedAd, state: ShowFinishState) {
+            REWARDED_PLACEMENT_ID,
+            UnityAdsShowOptions(),
+            object : IUnityAdsShowListener {
+                override fun onUnityAdsShowFailure(
+                    placementId: String,
+                    error: UnityAds.UnityAdsShowError,
+                    message: String
+                ) {
+                    Log.e("AXION-UnityAds", "Rewarded show failed: $error - $message")
                     reportUnavailableOnce()
                     preloadRewarded()
                 }
-                override fun onFailed(unityAd: RewardedAd, error: UnityAdsError) {
-                    Log.e("AXION-UnityAds", "Rewarded show failed: ${error.message}")
-                    reportUnavailableOnce()
+
+                override fun onUnityAdsShowStart(placementId: String) = Unit
+                override fun onUnityAdsShowClick(placementId: String) = Unit
+
+                override fun onUnityAdsShowComplete(
+                    placementId: String,
+                    state: UnityAds.UnityAdsShowCompletionState
+                ) {
+                    if (state == UnityAds.UnityAdsShowCompletionState.COMPLETED && !rewardGranted) {
+                        rewardGranted = true
+                        onRewardEarned()
+                    } else {
+                        reportUnavailableOnce()
+                    }
                     preloadRewarded()
                 }
             }

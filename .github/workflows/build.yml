@@ -4,6 +4,10 @@ name: AXION Build
 # Uses production signing only when release signing secrets exist; otherwise
 # creates a debug APK with Unity Ads test mode.
 
+concurrency:
+  group: axion-build-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:

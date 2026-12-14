@@ -12,6 +12,8 @@
 
 package com.my.kizzy.feature_rpc_base.services
 
+import com.my.kizzy.feature_rpc_base.RewardGate
+import com.my.kizzy.feature_rpc_base.RewardedFeature
 import android.app.Activity
 import android.content.Intent
 import android.os.Build.VERSION.SDK_INT
@@ -30,25 +32,11 @@ class ShortcutsActivity : Activity() {
         intent?.action?.let {
             when (it) {
                 Intents.START_APP_DETECTION_SHORTCUT -> {
-                    stopService(Intent(this, AppDetectionService::class.java))
-                    stopService(Intent(this, MediaRpcService::class.java))
-                    stopService(Intent(this, ExperimentalRpc::class.java))
-
-                    startService(Intent(this, AppDetectionService::class.java))
-                    Toast.makeText(
-                        this, getString(R.string.start_appDetection_toast), Toast.LENGTH_SHORT
-                    ).show()
+                    startActivity(RewardGate.openAppIntent(this, RewardedFeature.APP_DETECTION))
                 }
 
                 Intents.START_MEDIA_RPC_SHORTCUT -> {
-                    stopService(Intent(this, AppDetectionService::class.java))
-                    stopService(Intent(this, MediaRpcService::class.java))
-                    stopService(Intent(this, ExperimentalRpc::class.java))
-
-                    startService(Intent(this, MediaRpcService::class.java))
-                    Toast.makeText(
-                        this, getString(R.string.start_mediaRPC_toast), Toast.LENGTH_SHORT
-                    ).show()
+                    startActivity(RewardGate.openAppIntent(this, RewardedFeature.MEDIA_RPC))
                 }
 
                 Intents.START_EXPERIMENTAL_RPC_SHORTCUT -> {

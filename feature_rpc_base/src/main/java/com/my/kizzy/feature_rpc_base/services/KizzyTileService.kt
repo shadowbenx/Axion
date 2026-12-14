@@ -12,6 +12,10 @@
 
 package com.my.kizzy.feature_rpc_base.services
 
+import com.my.kizzy.feature_rpc_base.RewardGate
+import com.my.kizzy.feature_rpc_base.RewardedFeature
+import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.app.Dialog
 import android.content.Context
 import android.content.ContextWrapper
@@ -74,12 +78,10 @@ class KizzyTileService : TileService() {
             .setSingleChoiceItems(rpc, -1) { dialog, which ->
                 when (which) {
                     0 -> {
-                        ctx.startForegroundService(Intent(ctx, AppDetectionService::class.java))
-                        Toast.makeText(ctx, getString(R.string.start_appDetection_toast), Toast.LENGTH_SHORT).show()
+                        openAppFor(RewardedFeature.APP_DETECTION)
                     }
                     1 -> {
-                        ctx.startForegroundService(Intent(ctx, MediaRpcService::class.java))
-                        Toast.makeText(ctx, getString(R.string.start_mediaRPC_toast), Toast.LENGTH_SHORT).show()
+                        openAppFor(RewardedFeature.MEDIA_RPC)
                     }
                     2 -> {
                         ctx.startForegroundService(Intent(ctx, ExperimentalRpc::class.java))
@@ -90,6 +92,22 @@ class KizzyTileService : TileService() {
                 dialog.dismiss()
             }
             .create()
+    }
+
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun openAppFor(feature: RewardedFeature) {
+        val intent = RewardGate.openAppIntent(this, feature)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(
+                PendingIntent.getActivity(
+                    this, feature.ordinal, intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+            )
+        } else {
+            startActivityAndCollapse(intent)
+        }
     }
 
     private fun updateTile() {

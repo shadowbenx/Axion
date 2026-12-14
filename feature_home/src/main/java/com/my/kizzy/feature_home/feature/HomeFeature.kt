@@ -12,6 +12,7 @@
 
 package com.my.kizzy.feature_home.feature
 
+import com.my.kizzy.feature_rpc_base.RewardedFeature
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
@@ -29,5 +30,5 @@ data class HomeFeature(
     val shape: RoundedCornerShape = RoundedCornerShape(0.dp),
     val tooltipText: String = "",
     val featureDocsLink: String = "",
-    val requiresReward: Boolean = false
+    val reward: RewardedFeature? = null
 )

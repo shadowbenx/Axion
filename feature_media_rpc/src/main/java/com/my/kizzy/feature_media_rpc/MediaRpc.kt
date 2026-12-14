@@ -12,6 +12,8 @@
 
 package com.my.kizzy.feature_media_rpc
 
+import com.my.kizzy.feature_rpc_base.RewardGate
+import com.my.kizzy.feature_rpc_base.RewardedFeature
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -154,16 +156,19 @@ fun MediaRPC(
                 isChecked = mediaRpcRunning,
                 enabled = hasNotificationAccess
             ) {
-                mediaRpcRunning = !mediaRpcRunning
-                when (mediaRpcRunning) {
-                    true -> {
+                when (!mediaRpcRunning) {
+                    true -> RewardGate.request(RewardedFeature.MEDIA_RPC) {
+                        mediaRpcRunning = true
                         context.stopService(Intent(context, AppDetectionService::class.java))
                         context.stopService(Intent(context, CustomRpcService::class.java))
                         context.stopService(Intent(context, ExperimentalRpc::class.java))
                         context.startService(Intent(context, MediaRpcService::class.java))
                     }
 
-                    false -> context.stopService(Intent(context, MediaRpcService::class.java))
+                    false -> {
+                        mediaRpcRunning = false
+                        context.stopService(Intent(context, MediaRpcService::class.java))
+                    }
                 }
             }
             LazyColumn {

@@ -94,7 +94,7 @@ fun Home(
     navigateToAbout: () -> Unit,
     navigateToRpcSettings: () -> Unit,
     navigateToLogsScreen: () -> Unit,
-    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { onRewardEarned -> onRewardEarned() },
+    onPrivacyOptions: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     var homeItems by remember {
@@ -141,7 +141,8 @@ fun Home(
                     navigateToLanguages = navigateToLanguages,
                     navigateToAbout = navigateToAbout,
                     navigateToRpcSettings = navigateToRpcSettings,
-                    navigateToLogsScreen = navigateToLogsScreen
+                    navigateToLogsScreen = navigateToLogsScreen,
+                    onPrivacyOptions = onPrivacyOptions
                 )
             }
         }) {
@@ -254,8 +255,7 @@ fun Home(
                 }
                 item {
                     Features(
-                        homeItems = homeItems,
-                        onRewardedEnable = onRewardedEnable
+                        homeItems = homeItems
                     ) { index ->
                         homeItems = homeItems.mapIndexed { j, item ->
                             if (index == j) {
@@ -336,8 +336,7 @@ fun HomeScreenPreview() {
         navigateToLanguages = { },
         navigateToAbout = { },
         navigateToRpcSettings = { },
-        navigateToLogsScreen = { },
-        onRewardedEnable = { onRewardEarned -> onRewardEarned() }
+        navigateToLogsScreen = { }
     )
 }
 

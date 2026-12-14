@@ -12,6 +12,8 @@
 
 package com.my.kizzy.feature_rpc_base.services
 
+import com.my.kizzy.feature_rpc_base.RewardGate
+import com.my.kizzy.feature_rpc_base.RewardedFeature
 import android.app.Activity
 import android.content.Intent
 import android.os.Build.VERSION.SDK_INT
@@ -38,8 +40,8 @@ class DialogActivity : Activity() {
             .setTitle(getString(R.string.choose_rpc))
             .setSingleChoiceItems(rpc, -1) { dialog, which ->
                 when (which) {
-                    0 -> startService(Intent(this, AppDetectionService::class.java))
-                    1 -> startService(Intent(this, MediaRpcService::class.java))
+                    0 -> startActivity(RewardGate.openAppIntent(this, RewardedFeature.APP_DETECTION))
+                    1 -> startActivity(RewardGate.openAppIntent(this, RewardedFeature.MEDIA_RPC))
                     2 -> startService(Intent(this, ExperimentalRpc::class.java))
                 }
                 dialog.dismiss()

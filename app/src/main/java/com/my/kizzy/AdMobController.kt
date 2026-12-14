@@ -1,5 +1,20 @@
 package com.my.kizzy
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import com.google.android.gms.ads.MobileAds
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
+import kotlin.concurrent.thread
 import android.app.Activity
 import android.content.Context
 import com.google.android.gms.ads.AdError
@@ -28,54 +43,115 @@ internal object AdMobController {
     private val rewardedAdUnitId: String
         get() = if (BuildConfig.DEBUG) TEST_REWARDED_AD_UNIT_ID else LIVE_REWARDED_AD_UNIT_ID
 
+    /** True once consent allows ads and the SDK has finished initializing. */
+    var adsReady by mutableStateOf(false)
+        private set
+
+    /** True where the user must be able to change their ad privacy choice. */
+    var privacyOptionsRequired by mutableStateOf(false)
+        private set
+
+    private const val AD_LIFETIME_MS = 55 * 60 * 1000L
+
+    private var sdkStarted = false
     private var rewardedAd: RewardedAd? = null
+    private var loadedAt = 0L
     private var isLoadingRewarded = false
+    private var isShowing = false
     private var pendingShow: ((RewardedAd?) -> Unit)? = null
 
-    fun preloadRewarded(context: Context) {
-        val shouldLoad = synchronized(this) {
-            if (rewardedAd != null || isLoadingRewarded) {
-                false
-            } else {
-                isLoadingRewarded = true
-                true
+    /** Asks for consent where required (Google UMP), then starts the ads SDK. */
+    fun gatherConsent(activity: Activity) {
+        val info = UserMessagingPlatform.getConsentInformation(activity)
+        info.requestConsentInfoUpdate(
+            activity,
+            ConsentRequestParameters.Builder().build(),
+            {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
+                    onConsentUpdated(activity.applicationContext)
+                }
+            },
+            { onConsentUpdated(activity.applicationContext) }
+        )
+        // Consent from an earlier session lets ads start without waiting.
+        onConsentUpdated(activity.applicationContext)
+    }
+
+    fun showPrivacyOptions(activity: Activity) {
+        UserMessagingPlatform.showPrivacyOptionsForm(activity) {
+            onConsentUpdated(activity.applicationContext)
+        }
+    }
+
+    private fun onConsentUpdated(context: Context) {
+        val info = UserMessagingPlatform.getConsentInformation(context)
+        privacyOptionsRequired = info.privacyOptionsRequirementStatus ==
+            ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+        if (!info.canRequestAds() || sdkStarted) return
+        sdkStarted = true
+        thread {
+            MobileAds.initialize(context) {
+                Handler(Looper.getMainLooper()).post {
+                    adsReady = true
+                    preloadRewarded(context)
+                }
             }
         }
-        if (shouldLoad) loadRewarded(context.applicationContext)
+    }
+
+    private fun isOnline(context: Context): Boolean {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork ?: return false
+        return manager.getNetworkCapabilities(network)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
+
+    fun preloadRewarded(context: Context) {
+        if (!adsReady || isLoadingRewarded || rewardedAd != null) return
+        isLoadingRewarded = true
+        loadRewarded(context.applicationContext)
     }
 
     fun showRewarded(
-        activity: Activity,
+        activity: ComponentActivity,
         onRewardEarned: () -> Unit,
-        onUnavailable: () -> Unit
+        onMessage: (String) -> Unit
     ) {
-        val decision = synchronized(this) {
-            val readyAd = rewardedAd
-            if (readyAd != null) {
-                rewardedAd = null
-                Triple(readyAd, false, false)
-            } else if (pendingShow != null) {
-                Triple(null, false, false)
-            } else {
-                pendingShow = { loadedAd ->
-                    if (loadedAd == null) {
-                        onUnavailable()
-                    } else {
-                        showLoadedRewarded(activity, loadedAd, onRewardEarned, onUnavailable)
-                    }
+        if (isShowing || pendingShow != null) {
+            onMessage("The ad is still loading.")
+            return
+        }
+        if (!isOnline(activity)) {
+            onMessage("You're offline. Connect to the internet and try again.")
+            return
+        }
+        if (!adsReady) {
+            gatherConsent(activity)
+            onMessage("Ads aren't ready yet. Please try again in a moment.")
+            return
+        }
+        if (SystemClock.elapsedRealtime() - loadedAt > AD_LIFETIME_MS) rewardedAd = null
+
+        val readyAd = rewardedAd
+        if (readyAd != null) {
+            rewardedAd = null
+            showLoadedRewarded(activity, readyAd, onRewardEarned, onMessage)
+            return
+        }
+        onMessage("Loading ad\u2026")
+        pendingShow = { ad ->
+            when {
+                ad == null -> onMessage("The ad isn't available right now. Please try again.")
+                // Never start an ad after the user has left the app; keep it for next time.
+                !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) -> {
+                    rewardedAd = ad
+                    loadedAt = SystemClock.elapsedRealtime()
                 }
-                val shouldLoad = !isLoadingRewarded
-                if (shouldLoad) isLoadingRewarded = true
-                Triple(null, true, shouldLoad)
+                else -> showLoadedRewarded(activity, ad, onRewardEarned, onMessage)
             }
         }
-
-        val (readyAd, requestQueued, shouldLoad) = decision
-        if (readyAd != null) {
-            showLoadedRewarded(activity, readyAd, onRewardEarned, onUnavailable)
-        } else if (!requestQueued) {
-            onUnavailable()
-        } else if (shouldLoad) {
+        if (!isLoadingRewarded) {
+            isLoadingRewarded = true
             loadRewarded(activity.applicationContext)
         }
     }
@@ -87,22 +163,22 @@ internal object AdMobController {
             AdRequest.Builder().build(),
             object : RewardedAdLoadCallback() {
                 override fun onAdLoaded(ad: RewardedAd) {
-                    val waitingRequest = synchronized(this@AdMobController) {
-                        isLoadingRewarded = false
-                        val waiting = pendingShow
-                        if (waiting == null) rewardedAd = ad
-                        pendingShow = null
-                        waiting
+                    isLoadingRewarded = false
+                    val waiting = pendingShow
+                    pendingShow = null
+                    if (waiting != null) {
+                        waiting(ad)
+                    } else {
+                        rewardedAd = ad
+                        loadedAt = SystemClock.elapsedRealtime()
                     }
-                    waitingRequest?.invoke(ad)
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
-                    val waitingRequest = synchronized(this@AdMobController) {
-                        isLoadingRewarded = false
-                        pendingShow.also { pendingShow = null }
-                    }
-                    waitingRequest?.invoke(null)
+                    isLoadingRewarded = false
+                    val waiting = pendingShow
+                    pendingShow = null
+                    waiting?.invoke(null)
                 }
             }
         )
@@ -112,23 +188,20 @@ internal object AdMobController {
         activity: Activity,
         ad: RewardedAd,
         onRewardEarned: () -> Unit,
-        onUnavailable: () -> Unit
+        onMessage: (String) -> Unit
     ) {
-        if (activity.isFinishing || activity.isDestroyed) {
-            onUnavailable()
-            preloadRewarded(activity.applicationContext)
-            return
-        }
-
         var rewardEarned = false
+        isShowing = true
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
-                if (!rewardEarned) onUnavailable()
+                isShowing = false
+                if (!rewardEarned) onMessage("Ad closed early, so the feature stays off.")
                 preloadRewarded(activity.applicationContext)
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                onUnavailable()
+                isShowing = false
+                onMessage("The ad couldn't be shown. Please try again.")
                 preloadRewarded(activity.applicationContext)
             }
         }

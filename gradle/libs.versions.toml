@@ -30,6 +30,7 @@ espresso-core = "3.6.1"
 javax = "1"
 kotlinx-serialization-json = "1.6.3"
 google-mobile-ads = "23.6.0"
+google-ump = "3.1.0"
 
 [libraries]
 
@@ -81,6 +82,7 @@ ktor-kotlinx-serialization = { module = "io.ktor:ktor-serialization-kotlinx-json
 ktor-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
 
 # Third-party libraries
+google-ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "google-ump" }
 google-mobile-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "google-mobile-ads" }
 blankj-utilcodex = { module = "com.blankj:utilcodex", version.ref = "blankj-utilcodex" }
 crashx = { module = "com.github.TutorialsAndroid:crashx", version.ref = "crashx" }

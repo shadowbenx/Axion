@@ -12,6 +12,8 @@
 
 package com.my.kizzy.feature_custom_rpc
 
+import com.my.kizzy.feature_rpc_base.RewardGate
+import com.my.kizzy.feature_rpc_base.RewardedFeature
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -228,9 +230,9 @@ private fun RpcTextFieldsColumn(
                 title = stringResource(id = R.string.enable_customRpc),
                 isChecked = isCustomRpcEnabled
             ) {
-                isCustomRpcEnabled = !isCustomRpcEnabled
-                when (isCustomRpcEnabled) {
-                    true -> {
+                when (!isCustomRpcEnabled) {
+                    true -> RewardGate.request(RewardedFeature.CUSTOM_RPC) {
+                        isCustomRpcEnabled = true
                         context.stopService(Intent(context, AppDetectionService::class.java))
                         context.stopService(Intent(context, MediaRpcService::class.java))
                         context.stopService(Intent(context, ExperimentalRpc::class.java))
@@ -241,7 +243,10 @@ private fun RpcTextFieldsColumn(
                         context.startService(intent)
                     }
 
-                    false -> context.stopService(Intent(context, CustomRpcService::class.java))
+                    false -> {
+                        isCustomRpcEnabled = false
+                        context.stopService(Intent(context, CustomRpcService::class.java))
+                    }
                 }
             }
         }

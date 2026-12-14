@@ -71,6 +71,7 @@ fun SettingsDrawer(
     navigateToAbout: () -> Unit,
     navigateToRpcSettings: () -> Unit,
     navigateToLogsScreen: () -> Unit,
+    onPrivacyOptions: (() -> Unit)? = null,
 ) {
     val uriHandler = LocalUriHandler.current
     Surface(
@@ -166,6 +167,16 @@ fun SettingsDrawer(
                         icon = Icons.Outlined.Info
                     ) {
                         navigateToAbout()
+                    }
+                }
+                if (onPrivacyOptions != null) {
+                    item {
+                        SettingsItemCard(
+                            title = "Ad privacy",
+                            icon = Icons.Outlined.Info
+                        ) {
+                            onPrivacyOptions()
+                        }
                     }
                 }
                 item {

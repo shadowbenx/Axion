@@ -1,5 +1,7 @@
 package com.my.kizzy.feature_rpc_base.widgets
 
+import com.my.kizzy.feature_rpc_base.RewardGate
+import com.my.kizzy.feature_rpc_base.RewardedFeature
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -47,6 +49,11 @@ object AxionWidgets {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
     }
+
+    fun enableAppDetectionIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 2, RewardGate.openAppIntent(context, RewardedFeature.APP_DETECTION),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 
     fun activeMode(context: Context): String? {
         AppUtils.init(context)
@@ -114,10 +121,10 @@ class StatusWidgetProvider : AxionWidgetBase() {
         val toggle = Intent(context, StatusWidgetProvider::class.java).setAction(AxionWidgets.ACTION_TOGGLE)
         v.setOnClickPendingIntent(
             R.id.widget_button,
-            PendingIntent.getBroadcast(
+            if (running) PendingIntent.getBroadcast(
                 context, 1, toggle,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
+            ) else AxionWidgets.enableAppDetectionIntent(context)
         )
         return v
     }
@@ -128,24 +135,18 @@ class StatusWidgetProvider : AxionWidgetBase() {
             return
         }
         val wasRunning = AxionWidgets.activeMode(context) != null
-        var nowRunning = !wasRunning
         if (wasRunning) {
             AxionWidgets.stopAll(context)
         } else {
+            // Turning on needs a rewarded ad, which only the app can show.
             try {
-                context.startService(Intent(context, AppDetectionService::class.java))
-            } catch (e: Exception) {
-                // Android may block starting this service from the background: open the app instead.
-                nowRunning = false
-                try {
-                    AxionWidgets.openAppIntent(context).send()
-                } catch (_: Exception) {
-                }
+                AxionWidgets.enableAppDetectionIntent(context).send()
+            } catch (_: Exception) {
             }
         }
         val mgr = AppWidgetManager.getInstance(context)
         val ids = mgr.getAppWidgetIds(ComponentName(context, StatusWidgetProvider::class.java))
-        val views = buildFor(context, nowRunning)
+        val views = buildFor(context, false)
         ids.forEach { mgr.updateAppWidget(it, views) }
         AxionWidgets.refreshAll(context)
     }

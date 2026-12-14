@@ -14,6 +14,8 @@
 
 package com.my.kizzy.feature_apps_rpc
 
+import com.my.kizzy.feature_rpc_base.RewardGate
+import com.my.kizzy.feature_rpc_base.RewardedFeature
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.provider.Settings
@@ -151,21 +153,19 @@ fun AppsRPC(
                             isChecked = serviceEnabled,
                             enabled = hasUsageAccess
                         ) {
-                            serviceEnabled = !serviceEnabled
-                            when (serviceEnabled) {
-                                true -> {
+                            when (!serviceEnabled) {
+                                true -> RewardGate.request(RewardedFeature.APP_DETECTION) {
+                                    serviceEnabled = true
                                     ctx.stopService(Intent(ctx, MediaRpcService::class.java))
                                     ctx.stopService(Intent(ctx, CustomRpcService::class.java))
                                     ctx.stopService(Intent(ctx, ExperimentalRpc::class.java))
                                     ctx.startService(Intent(ctx, AppDetectionService::class.java))
                                 }
 
-                                false -> ctx.stopService(
-                                    Intent(
-                                        ctx,
-                                        AppDetectionService::class.java
-                                    )
-                                )
+                                false -> {
+                                    serviceEnabled = false
+                                    ctx.stopService(Intent(ctx, AppDetectionService::class.java))
+                                }
                             }
                         }
                     }

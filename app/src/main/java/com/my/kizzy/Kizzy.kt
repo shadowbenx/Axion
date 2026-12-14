@@ -12,6 +12,21 @@
 
 package com.my.kizzy
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.google.android.gms.ads.AdListener
+import com.my.kizzy.feature_rpc_base.RewardGate
 import android.annotation.SuppressLint
 import android.content.Intent
 import androidx.activity.ComponentActivity
@@ -79,7 +94,7 @@ import xyz.dead8309.feature_experimental_rpc.ExperimentalRpcViewmodel
 import xyz.dead8309.feature_experimental_rpc.apps.ExperimentalRpcAppsScreen
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalAnimationApi::class)
+@OptIn(ExperimentalAnimationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ComponentActivity.Kizzy(
     usageAccessStatus: MutableState<Boolean>,
@@ -87,12 +102,16 @@ internal fun ComponentActivity.Kizzy(
 ) {
     val navController = rememberAnimatedNavController()
 
+    RewardDialog(this)
+
     Scaffold(
         bottomBar = { BannerAdView() }
     ) { innerPadding ->
         AnimatedNavHost(
             navController = navController,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(PaddingValues(bottom = innerPadding.calculateBottomPadding())),
             startDestination = if (Prefs[Prefs.IS_FIRST_LAUNCHED, true]) Routes.SETUP else Routes.HOME
         ) {
             animatedComposable(Routes.SETUP) {
@@ -158,18 +177,9 @@ internal fun ComponentActivity.Kizzy(
                     navigateToLogsScreen = {
                         navController.navigate(Routes.LOGS_SCREEN)
                     },
-                    onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(
-                            this@Kizzy,
-                            onRewardEarned
-                        ) {
-                            Toast.makeText(
-                                this@Kizzy,
-                                "The ad isn't available right now. Please try again.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
+                    onPrivacyOptions = if (AdMobController.privacyOptionsRequired) {
+                        { AdMobController.showPrivacyOptions(this@Kizzy) }
+                    } else null
                 )
             }
             animatedComposable(Routes.WEEKLY_RECAP) {
@@ -321,39 +331,91 @@ internal fun ComponentActivity.Kizzy(
 }
 
 @Composable
-private fun BannerAdView() {
-    val context = LocalContext.current
-    val screenWidth = LocalConfiguration.current.screenWidthDp
+private fun RewardDialog(activity: ComponentActivity) {
+    val request = RewardGate.pending ?: return
+    val name = request.feature.label
+    AlertDialog(
+        onDismissRequest = RewardGate::clear,
+        title = { Text("Watch an ad to enable $name?") },
+        text = {
+            Text(
+                "Watch the rewarded ad to completion to turn on $name. " +
+                    "If you close it early, the feature will stay off."
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    RewardGate.clear()
+                    AdMobController.showRewarded(activity, request.onGranted) { message ->
+                        Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            ) {
+                Text("Watch ad")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = RewardGate::clear) {
+                Text("Not now")
+            }
+        }
+    )
+}
 
-    val adView = remember(context) {
+/** Adaptive banner. It takes no space until an ad has actually loaded. */
+@Composable
+private fun BannerAdView() {
+    if (!AdMobController.adsReady) return
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val screenWidth = LocalConfiguration.current.screenWidthDp
+    if (screenWidth <= 0) return
+
+    // An AdView's size can only be set once, so a new width needs a new view.
+    val adView = remember(context, screenWidth) {
         AdView(context).apply {
             adUnitId = AdMobController.bannerAdUnitId
+            setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, screenWidth))
         }
     }
+    var loaded by remember(adView) { mutableStateOf(false) }
 
-    LaunchedEffect(adView, screenWidth) {
-        if (screenWidth > 0) {
-            adView.setAdSize(
-                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
-                    context,
-                    screenWidth
-                )
-            )
-            adView.loadAd(AdRequest.Builder().build())
+    DisposableEffect(adView, lifecycleOwner) {
+        adView.adListener = object : AdListener() {
+            override fun onAdLoaded() {
+                loaded = true
+            }
         }
-    }
-
-    AndroidView(
-        modifier = Modifier
-            .fillMaxWidth()
-            .wrapContentHeight(),
-        factory = { adView },
-        update = { }
-    )
-
-    DisposableEffect(adView) {
+        adView.loadAd(AdRequest.Builder().build())
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> adView.pause()
+                Lifecycle.Event.ON_RESUME -> {
+                    adView.resume()
+                    // Retry after being offline, without reloading a banner that works.
+                    if (!loaded && !adView.isLoading) adView.loadAd(AdRequest.Builder().build())
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
             adView.destroy()
+        }
+    }
+
+    if (loaded) {
+        key(adView) {
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .navigationBarsPadding()
+                    .wrapContentHeight(),
+                factory = { adView }
+            )
         }
     }
 }

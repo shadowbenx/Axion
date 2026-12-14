@@ -63,6 +63,7 @@ configurations.all {
 }
 dependencies {
     implementation(libs.google.mobile.ads)
+    implementation(libs.google.ump)
     implementation (projects.domain)
     implementation (projects.theme)
     implementation (projects.featureStartup)

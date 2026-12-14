@@ -12,6 +12,7 @@
 
 package com.my.kizzy.feature_home.feature
 
+import com.my.kizzy.feature_rpc_base.RewardedFeature
 import android.content.Intent
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -41,7 +42,7 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_appDetection),
             icon = R.drawable.ic_apps,
             route = Routes.APPS_DETECTION,
-            requiresReward = true,
+            reward = RewardedFeature.APP_DETECTION,
             isChecked = AppUtils.appDetectionRunning(),
             showSwitch = hasUsageAccess.value,
             onClick = {
@@ -63,7 +64,7 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_mediaRpc),
             icon = R.drawable.ic_media_rpc,
             route = Routes.MEDIA_RPC,
-            requiresReward = true,
+            reward = RewardedFeature.MEDIA_RPC,
             isChecked = AppUtils.mediaRpcRunning(),
             showSwitch = hasNotificationAccess.value,
             onClick = {
@@ -85,7 +86,7 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_customRpc),
             icon = R.drawable.ic_rpc_placeholder,
             route = Routes.CUSTOM_RPC,
-            requiresReward = true,
+            reward = RewardedFeature.CUSTOM_RPC,
             isChecked = AppUtils.customRpcRunning(),
             onClick = {
                 navigateTo(it)

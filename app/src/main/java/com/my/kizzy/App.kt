@@ -2,7 +2,6 @@ package com.my.kizzy
 
 import android.app.Application
 import com.google.android.material.color.DynamicColors
-import com.google.android.gms.ads.MobileAds
 import com.my.kizzy.feature_crash_handler.CrashHandlerConfig
 import com.my.kizzy.feature_logs.LoggerProvider
 import com.my.kizzy.preference.PreferenceConfig
@@ -19,8 +18,5 @@ class App: Application() {
         PreferenceConfig.apply(this)
         LoggerProvider.init()
         AppUtils.init(this)
-        MobileAds.initialize(this) {
-            AdMobController.preloadRewarded(this)
-        }
     }
 }

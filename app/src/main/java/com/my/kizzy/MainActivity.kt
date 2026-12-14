@@ -1,5 +1,7 @@
 package com.my.kizzy
 
+import com.my.kizzy.feature_rpc_base.RewardGate
+import android.content.Intent
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -45,6 +47,8 @@ class MainActivity : AppCompatActivity() {
                     LocaleListCompat.forLanguageTags(getLanguageConfig())
                 )
         }
+        AdMobController.gatherConsent(this)
+        if (savedInstanceState == null) RewardGate.handleIntent(this, intent)
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
             SettingsProvider(windowSizeClass.widthSizeClass) {
@@ -60,6 +64,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        RewardGate.handleIntent(this, intent)
     }
 
     override fun onResume() {

@@ -143,7 +143,7 @@ internal object UnityAdsController {
                 bannerAdView: BannerView,
                 errorInfo: BannerErrorInfo
             ) {
-                Log.w("AXION-UnityAds", "Banner load failed: ${errorInfo.errorMessage}")
+                Log.w("AXION-UnityAds", "Banner load failed: $errorInfo")
                 val callbacks = synchronized(this@UnityAdsController) {
                     bannerLoading = false
                     pendingBannerCallbacks.toList().also { pendingBannerCallbacks.clear() }

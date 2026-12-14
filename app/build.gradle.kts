@@ -33,7 +33,7 @@ android {
     }
     buildTypes {
         release {
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-3449812173238940~1437919646"
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3449812173238940~8810970600"
             isShrinkResources = true
             isMinifyEnabled = true
             if (!System.getenv("AXION_KEYSTORE_FILE").isNullOrEmpty()) {

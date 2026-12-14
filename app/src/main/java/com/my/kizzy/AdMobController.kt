@@ -35,8 +35,8 @@ internal object AdMobController {
     private const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"
     private const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
 
-    private const val LIVE_BANNER_AD_UNIT_ID = "ca-app-pub-3449812173238940/7536424136"
-    private const val LIVE_REWARDED_AD_UNIT_ID = "ca-app-pub-3449812173238940/4622324482"
+    private const val LIVE_BANNER_AD_UNIT_ID = "ca-app-pub-3449812173238940/3367072232"
+    private const val LIVE_REWARDED_AD_UNIT_ID = "ca-app-pub-3449812173238940/1503005421"
 
     val bannerAdUnitId: String
         get() = if (BuildConfig.DEBUG) TEST_BANNER_AD_UNIT_ID else LIVE_BANNER_AD_UNIT_ID

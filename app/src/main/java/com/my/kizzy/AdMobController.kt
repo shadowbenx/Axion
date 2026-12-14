@@ -5,6 +5,7 @@ import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,9 +52,12 @@ internal object AdMobController {
     var privacyOptionsRequired by mutableStateOf(false)
         private set
 
+    private const val TAG = "AxionAds"
     private const val AD_LIFETIME_MS = 55 * 60 * 1000L
 
     private var sdkStarted = false
+    private var consentError: String? = null
+    private var loadError: String? = null
     private var rewardedAd: RewardedAd? = null
     private var loadedAt = 0L
     private var isLoadingRewarded = false
@@ -63,15 +67,21 @@ internal object AdMobController {
     /** Asks for consent where required (Google UMP), then starts the ads SDK. */
     fun gatherConsent(activity: Activity) {
         val info = UserMessagingPlatform.getConsentInformation(activity)
+        consentError = null
         info.requestConsentInfoUpdate(
             activity,
             ConsentRequestParameters.Builder().build(),
             {
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { error ->
+                    consentError = error?.let { "${it.errorCode}: ${it.message}" }
                     onConsentUpdated(activity.applicationContext)
                 }
             },
-            { onConsentUpdated(activity.applicationContext) }
+            { error ->
+                consentError = "${error.errorCode}: ${error.message}"
+                Log.w(TAG, "Consent check failed: $consentError")
+                onConsentUpdated(activity.applicationContext)
+            }
         )
         // Consent from an earlier session lets ads start without waiting.
         onConsentUpdated(activity.applicationContext)
@@ -126,8 +136,12 @@ internal object AdMobController {
             return
         }
         if (!adsReady) {
-            gatherConsent(activity)
-            onMessage("Ads aren't ready yet. Please try again in a moment.")
+            val reason = consentError
+            if (!sdkStarted) gatherConsent(activity)
+            onMessage(
+                if (reason != null) "Ads are blocked by the consent check ($reason)"
+                else "Ads aren't ready yet. Please try again in a moment."
+            )
             return
         }
         if (SystemClock.elapsedRealtime() - loadedAt > AD_LIFETIME_MS) rewardedAd = null
@@ -141,7 +155,7 @@ internal object AdMobController {
         onMessage("Loading ad\u2026")
         pendingShow = { ad ->
             when {
-                ad == null -> onMessage("The ad isn't available right now. Please try again.")
+                ad == null -> onMessage("The ad isn't available right now ($loadError)")
                 // Never start an ad after the user has left the app; keep it for next time.
                 !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) -> {
                     rewardedAd = ad
@@ -176,6 +190,8 @@ internal object AdMobController {
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
                     isLoadingRewarded = false
+                    loadError = "code ${error.code}: ${error.message}"
+                    Log.w(TAG, "Rewarded ad failed to load, $loadError")
                     val waiting = pendingShow
                     pendingShow = null
                     waiting?.invoke(null)

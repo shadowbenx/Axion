@@ -16,12 +16,14 @@ import com.blankj.utilcode.util.AppUtils
 import com.my.kizzy.data.rpc.CommonRpc
 import com.my.kizzy.data.rpc.KizzyRPC
 import com.my.kizzy.data.rpc.RpcImage
+import com.my.kizzy.domain.repository.KizzyRepository
 import com.my.kizzy.domain.model.rpc.RpcButtons
 import com.my.kizzy.feature_rpc_base.Constants
 import com.my.kizzy.feature_rpc_base.setLargeIcon
 import com.my.kizzy.preference.Prefs
 import com.my.kizzy.resources.R
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -35,6 +37,7 @@ import javax.inject.Inject
 class AppDetectionService : Service() {
 
     @Inject lateinit var kizzyRPC: KizzyRPC
+    @Inject lateinit var kizzyRepository: KizzyRepository
     @Inject lateinit var scope: CoroutineScope
     @Inject lateinit var notificationBuilder: Notification.Builder
     @Inject lateinit var notificationManager: NotificationManager
@@ -43,7 +46,7 @@ class AppDetectionService : Service() {
     private lateinit var restartPendingIntent: PendingIntent
 
     private var runningPackage = ""
-    private var selectedPackage = ""
+    @Volatile private var selectedPackage = ""
     private var selectedPackageMissingSince = 0L
     private var lastUsageEventTimestamp = 0L
     private var lastProcessCheckAt = 0L
@@ -51,6 +54,9 @@ class AppDetectionService : Service() {
     private var selectedProcessIsAlive = false
     private var lastRpcRecoveryAt = 0L
     private var detectionJob: Job? = null
+    private var iconUploadJob: Job? = null
+    private var notificationIconJob: Job? = null
+    private var iconUploadPackage = ""
 
     override fun onBind(intent: Intent): IBinder? = null
 
@@ -68,6 +74,8 @@ class AppDetectionService : Service() {
 
     override fun onDestroy() {
         detectionJob?.cancel()
+        iconUploadJob?.cancel()
+        notificationIconJob?.cancel()
         scope.cancel()
         kizzyRPC.closeRPC()
         super.onDestroy()
@@ -207,10 +215,12 @@ class AppDetectionService : Service() {
         val activityType = Prefs[Prefs.CUSTOM_ACTIVITY_TYPE, 0]
         val activityStatus = Prefs[Prefs.CUSTOM_ACTIVITY_STATUS, "dnd"]
 
+        // Send the activity name first. Resolving an uncached app icon uploads it to Discord,
+        // so that work must never block app detection or the initial presence update.
         kizzyRPC.apply {
             setStartTimestamps(System.currentTimeMillis())
             setStatus(activityStatus)
-            setLargeImage(appIcon)
+            setLargeImage(null)
 
             if (Prefs[Prefs.USE_RPC_BUTTONS, false]) {
                 with(rpcButtons) {
@@ -222,34 +232,75 @@ class AppDetectionService : Service() {
             }
 
             if (isRpcRunning()) {
-                updateRPC(
-                    CommonRpc(
-                        name = appName,
-                        type = activityType,
-                        largeImage = appIcon
-                    )
-                )
+                updateRPC(CommonRpc(name = appName, type = activityType))
             } else {
                 setName(appName)
                 build()
             }
         }
 
+        // Keep a single icon upload for the currently selected app. If it completes, the
+        // cached icon is applied without delaying the activity name.
+        if (iconUploadPackage != packageName || iconUploadJob?.isActive != true) {
+            iconUploadJob?.cancel()
+            iconUploadPackage = packageName
+            iconUploadJob = scope.launch {
+                try {
+                    val resolvedImage = appIcon.resolveImage(kizzyRepository)
+                    if (resolvedImage != null && selectedPackage == packageName) {
+                        kizzyRPC.updateRPC(
+                            CommonRpc(
+                                name = appName,
+                                type = activityType,
+                                largeImage = appIcon
+                            )
+                        )
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    Log.w("AXION-AppDetection", "App icon upload failed for $packageName", exception)
+                }
+            }
+        }
+
+        // Update the notification text immediately; load its local icon separately.
         notificationManager.notify(
             Constants.NOTIFICATION_ID,
-            notificationBuilder
-                .setContentText(packageName)
-                .setLargeIcon(
-                    rpcImage = RpcImage.ApplicationIcon(packageName, this),
-                    context = this
-                )
-                .build()
+            createAppNotification(packageName).build()
         )
+        notificationIconJob?.cancel()
+        notificationIconJob = scope.launch {
+            try {
+                val notification = createAppNotification(packageName)
+                    .setLargeIcon(rpcImage = appIcon, context = this@AppDetectionService)
+                    .build()
+                if (selectedPackage == packageName) {
+                    notificationManager.notify(Constants.NOTIFICATION_ID, notification)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                Log.w("AXION-AppDetection", "Notification icon load failed for $packageName", exception)
+            }
+        }
     }
 
     private fun handleDisabledPackage() {
+        iconUploadJob?.cancel()
+        notificationIconJob?.cancel()
+        iconUploadPackage = ""
         if (kizzyRPC.isRpcRunning()) kizzyRPC.closeRPC()
         notificationManager.notify(Constants.NOTIFICATION_ID, createDefaultNotification())
+    }
+
+    private fun createAppNotification(packageName: String): Notification.Builder {
+        return Notification.Builder(this, Constants.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_apps)
+            .setContentTitle(getString(R.string.service_enabled))
+            .setContentText(packageName)
+            .addAction(R.drawable.ic_apps, getString(R.string.exit), pendingIntent)
+            .addAction(R.drawable.ic_apps, getString(R.string.restart), restartPendingIntent)
     }
 
     private fun createDefaultNotification(): Notification {

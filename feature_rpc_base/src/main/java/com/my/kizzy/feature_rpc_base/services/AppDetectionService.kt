@@ -84,8 +84,6 @@ class AppDetectionService : Service() {
     }
 
     private fun handleAppDetection() {
-        val enabledPackages = getEnabledPackages()
-
         val stopIntent = createStopIntent()
         pendingIntent = createPendingIntent(stopIntent)
 
@@ -114,11 +112,24 @@ class AppDetectionService : Service() {
             while (isActive) {
                 val queryUsageStats = getUsageStats()
 
-                if (queryUsageStats != null && queryUsageStats.size > 1) {
-                    val packageName = getLatestPackageName(queryUsageStats)
-                    if (packageName != null && packageName !in EXCLUDED_APPS) {
-                        handleValidPackage(packageName, enabledPackages, rpcButtons)
+                // Read the selection on every pass so changes made in the app take effect
+                // immediately without restarting the foreground service.
+                val enabledPackages = getEnabledPackages()
+                val queryUsageStats = getUsageStats()
+                val packageName = queryUsageStats?.let(::getLatestPackageName)
+
+                if (
+                    packageName.isNullOrEmpty() ||
+                    packageName in EXCLUDED_APPS ||
+                    packageName !in enabledPackages
+                ) {
+                    if (runningPackage.isNotEmpty()) {
+                        handleDisabledPackage()
+                        runningPackage = ""
                     }
+                } else if (packageName != runningPackage) {
+                    handleEnabledPackage(packageName, rpcButtons)
+                    runningPackage = packageName
                 }
                 delay(1000)
             }
@@ -151,20 +162,6 @@ class AppDetectionService : Service() {
             treeMap[usageStatsItem.lastTimeUsed] = usageStatsItem
         }
         return treeMap.lastKey()?.let { treeMap[it]?.packageName }
-    }
-
-    private suspend fun handleValidPackage(
-        packageName: String,
-        enabledPackages: List<String>,
-        rpcButtons: RpcButtons,
-    ) {
-        if (packageName in enabledPackages && packageName != runningPackage) {
-            handleEnabledPackage(packageName, rpcButtons)
-            runningPackage = packageName
-        } else if (packageName != runningPackage) {
-            handleDisabledPackage()
-            runningPackage = ""
-        }
     }
 
     private suspend fun handleEnabledPackage(packageName: String, rpcButtons: RpcButtons) {
@@ -214,9 +211,11 @@ class AppDetectionService : Service() {
         )
     }
 
-    private fun handleDisabledPackage() {
+    private suspend fun handleDisabledPackage() {
         if (kizzyRPC.isRpcRunning()) {
-            kizzyRPC.closeRPC()
+            // Clear the activity but keep the Gateway connected. The next selected app
+            // can publish immediately instead of paying the reconnect/READY delay.
+            kizzyRPC.clearRPC()
         }
         notificationManager.notify(Constants.NOTIFICATION_ID, createDefaultNotification())
     }

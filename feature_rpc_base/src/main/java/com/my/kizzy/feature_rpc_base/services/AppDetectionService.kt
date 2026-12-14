@@ -119,7 +119,7 @@ class AppDetectionService : Service() {
                         handleValidPackage(packageName, enabledPackages, rpcButtons)
                     }
                 }
-                delay(5000)
+                delay(1000)
             }
         }
     }

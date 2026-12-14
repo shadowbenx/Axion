@@ -76,7 +76,11 @@ internal object UnityAdsController {
         UnityAds.initialize(configuration, InitializationListener { error ->
             if (error != null) {
                 Log.e("AXION-UnityAds", "Initialization failed: ${error.message}")
-                synchronized(this) { initializationStarted = false }
+                val pending = synchronized(this) {
+                    initializationStarted = false
+                    pendingRewardShow.also { pendingRewardShow = null }
+                }
+                pending?.onUnavailable()
                 return@InitializationListener
             }
 
@@ -104,6 +108,10 @@ internal object UnityAdsController {
     }
 
     private fun loadBannerIfNeeded() {
+        if (!initialized) {
+            initialize()
+            return
+        }
         synchronized(this) {
             if (!initialized || isLoadingBanner || bannerAd != null) return
             isLoadingBanner = true
@@ -136,6 +144,10 @@ internal object UnityAdsController {
     }
 
     fun preloadInterstitial() {
+        if (!initialized) {
+            initialize()
+            return
+        }
         synchronized(this) {
             if (!initialized || interstitialAd != null || isLoadingInterstitial) return
             isLoadingInterstitial = true
@@ -209,6 +221,10 @@ internal object UnityAdsController {
     }
 
     fun preloadRewarded() {
+        if (!initialized) {
+            initialize()
+            return
+        }
         synchronized(this) {
             if (!initialized || rewardedAd != null || isLoadingRewarded) return
             isLoadingRewarded = true

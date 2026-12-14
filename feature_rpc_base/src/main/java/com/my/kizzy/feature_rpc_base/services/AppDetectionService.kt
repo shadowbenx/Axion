@@ -1,29 +1,17 @@
-/*
- *
- *  ******************************************************************
- *  *  * Copyright (C) 2022
- *  *  * AppDetectionService.kt is part of Kizzy
- *  *  *  and can not be copied and/or distributed without the express
- *  *  * permission of yzziK(Vaibhav)
- *  *  *****************************************************************
- *
- *
- */
-
-@file:Suppress("DEPRECATION")
-
 package com.my.kizzy.feature_rpc_base.services
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.app.usage.UsageStats
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Intent
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import com.blankj.utilcode.util.AppUtils
 import com.my.kizzy.data.rpc.CommonRpc
 import com.my.kizzy.data.rpc.KizzyRPC
@@ -35,141 +23,166 @@ import com.my.kizzy.preference.Prefs
 import com.my.kizzy.resources.R
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import java.util.SortedMap
-import java.util.TreeMap
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class AppDetectionService : Service() {
 
-    @Inject
-    lateinit var kizzyRPC: KizzyRPC
-
-    @Inject
-    lateinit var scope: CoroutineScope
-
-    @Inject
-    lateinit var notificationBuilder: Notification.Builder
-
-    @Inject
-    lateinit var notificationManager: NotificationManager
+    @Inject lateinit var kizzyRPC: KizzyRPC
+    @Inject lateinit var scope: CoroutineScope
+    @Inject lateinit var notificationBuilder: Notification.Builder
+    @Inject lateinit var notificationManager: NotificationManager
 
     private lateinit var pendingIntent: PendingIntent
-
     private lateinit var restartPendingIntent: PendingIntent
 
     private var runningPackage = ""
+    private var selectedPackage = ""
+    private var selectedPackageMissingSince = 0L
+    private var lastUsageEventTimestamp = 0L
+    private var detectionJob: Job? = null
+
     override fun onBind(intent: Intent): IBinder? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == Constants.ACTION_STOP_SERVICE) {
-            stopSelf()
-        } else if (intent?.action == Constants.ACTION_RESTART_SERVICE) {
-            stopSelf()
-            startService(Intent(this, AppDetectionService::class.java))
-        } else {
-            handleAppDetection()
+        when (intent?.action) {
+            Constants.ACTION_STOP_SERVICE -> stopSelf()
+            Constants.ACTION_RESTART_SERVICE -> {
+                stopSelf()
+                startService(Intent(this, AppDetectionService::class.java))
+            }
+            else -> handleAppDetection()
         }
-        return super.onStartCommand(intent, flags, startId)
+        return START_STICKY
     }
 
     override fun onDestroy() {
+        detectionJob?.cancel()
         scope.cancel()
         kizzyRPC.closeRPC()
         super.onDestroy()
     }
 
     private fun handleAppDetection() {
-        val enabledPackages = getEnabledPackages()
+        if (detectionJob?.isActive == true) return
 
-        val stopIntent = createStopIntent()
+        val stopIntent = Intent(this, AppDetectionService::class.java).apply {
+            action = Constants.ACTION_STOP_SERVICE
+        }
         pendingIntent = createPendingIntent(stopIntent)
 
-        val restartIntent = createRestartIntent()
+        val restartIntent = Intent(this, AppDetectionService::class.java).apply {
+            action = Constants.ACTION_RESTART_SERVICE
+        }
         restartPendingIntent = PendingIntent.getService(
-            this,
-            0, restartIntent, PendingIntent.FLAG_IMMUTABLE
+            this, 0, restartIntent, PendingIntent.FLAG_IMMUTABLE
         )
-        // Adding action to notification builder here to avoid having multiple Exit buttons
-        // https://github.com/dead8309/Kizzy/issues/197
+
         notificationBuilder
             .setSmallIcon(R.drawable.ic_apps)
             .addAction(R.drawable.ic_apps, getString(R.string.restart), restartPendingIntent)
             .addAction(R.drawable.ic_apps, getString(R.string.exit), pendingIntent)
 
-
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             startForeground(Constants.NOTIFICATION_ID, createDefaultNotification())
         } else {
-            startForeground(Constants.NOTIFICATION_ID, createDefaultNotification(), FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            startForeground(
+                Constants.NOTIFICATION_ID,
+                createDefaultNotification(),
+                FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
         }
 
-        val rpcButtons = getRpcButtons()
-
-        scope.launch {
+        lastUsageEventTimestamp = System.currentTimeMillis() - 15_000L
+        detectionJob = scope.launch {
             while (isActive) {
-                val queryUsageStats = getUsageStats()
+                val now = System.currentTimeMillis()
+                try {
+                    collectForegroundEvents(now)
+                    val enabledPackages = getEnabledPackages()
 
-                if (queryUsageStats != null && queryUsageStats.size > 1) {
-                    val packageName = getLatestPackageName(queryUsageStats)
-                    if (packageName != null && packageName !in EXCLUDED_APPS) {
-                        handleValidPackage(packageName, enabledPackages, rpcButtons)
+                    if (selectedPackage.isNotEmpty() && selectedPackage !in enabledPackages) {
+                        selectedPackage = ""
+                        selectedPackageMissingSince = 0L
+                        runningPackage = ""
+                        handleDisabledPackage()
                     }
+
+                    if (selectedPackage.isNotEmpty()) {
+                        if (isPackageProcessRunning(selectedPackage)) {
+                            selectedPackageMissingSince = 0L
+                            if (selectedPackage != runningPackage || !kizzyRPC.isRpcRunning()) {
+                                handleEnabledPackage(selectedPackage, getRpcButtons())
+                                runningPackage = selectedPackage
+                            }
+                        } else {
+                            if (selectedPackageMissingSince == 0L) {
+                                selectedPackageMissingSince = now
+                            } else if (now - selectedPackageMissingSince >= 12_000L) {
+                                selectedPackage = ""
+                                selectedPackageMissingSince = 0L
+                                runningPackage = ""
+                                handleDisabledPackage()
+                            }
+                        }
+                    }
+                } catch (exception: Exception) {
+                    Log.e("AXION-AppDetection", "Detection cycle failed", exception)
                 }
-                delay(1000)
+                delay(300L)
             }
         }
     }
 
+    private fun collectForegroundEvents(now: Long) {
+        val usageStatsManager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
+        val events = usageStatsManager.queryEvents(lastUsageEventTimestamp, now)
+        val event = UsageEvents.Event()
+        val enabledPackages = getEnabledPackages()
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            val isForegroundEvent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+            } else {
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            }
+
+            if (isForegroundEvent) {
+                val packageName = event.packageName ?: continue
+                if (packageName !in EXCLUDED_APPS && packageName in enabledPackages) {
+                    selectedPackage = packageName
+                    selectedPackageMissingSince = 0L
+                }
+            }
+        }
+        lastUsageEventTimestamp = now
+    }
+
+    private fun isPackageProcessRunning(packageName: String): Boolean {
+        val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        return activityManager.runningAppProcesses?.any { process ->
+            process.processName == packageName || process.pkgList?.contains(packageName) == true
+        } == true
+    }
+
     private fun getEnabledPackages(): List<String> {
-        val apps = Prefs[Prefs.ENABLED_APPS, "[]"]
-        return Json.decodeFromString(apps)
+        return Json.decodeFromString(Prefs[Prefs.ENABLED_APPS, "[]"])
     }
 
     private fun getRpcButtons(): RpcButtons {
-        val rpcButtonsString = Prefs[Prefs.RPC_BUTTONS_DATA, "{}"]
-        return Json.decodeFromString(rpcButtonsString)
-    }
-
-    private fun getUsageStats(): List<UsageStats>? {
-        val usageStatsManager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
-        val currentTimeMillis = System.currentTimeMillis()
-        return usageStatsManager.queryUsageStats(
-            UsageStatsManager.INTERVAL_DAILY,
-            currentTimeMillis - 10000,
-            currentTimeMillis
-        )
-    }
-
-    private fun getLatestPackageName(usageStats: List<UsageStats>): String? {
-        val treeMap: SortedMap<Long, UsageStats> = TreeMap()
-        for (usageStatsItem in usageStats) {
-            treeMap[usageStatsItem.lastTimeUsed] = usageStatsItem
-        }
-        return treeMap.lastKey()?.let { treeMap[it]?.packageName }
-    }
-
-    private suspend fun handleValidPackage(
-        packageName: String,
-        enabledPackages: List<String>,
-        rpcButtons: RpcButtons,
-    ) {
-        if (packageName in enabledPackages && packageName != runningPackage) {
-            handleEnabledPackage(packageName, rpcButtons)
-            runningPackage = packageName
-        } else if (packageName != runningPackage) {
-            handleDisabledPackage()
-            runningPackage = ""
-        }
+        return Json.decodeFromString(Prefs[Prefs.RPC_BUTTONS_DATA, "{}"])
     }
 
     private suspend fun handleEnabledPackage(packageName: String, rpcButtons: RpcButtons) {
         val appName = AppUtils.getAppName(packageName)
-        val appIcon = RpcImage.ApplicationIcon(packageName, this@AppDetectionService)
+        val appIcon = RpcImage.ApplicationIcon(packageName, this)
         val activityType = Prefs[Prefs.CUSTOM_ACTIVITY_TYPE, 0]
         val activityStatus = Prefs[Prefs.CUSTOM_ACTIVITY_STATUS, "dnd"]
 
@@ -188,7 +201,6 @@ class AppDetectionService : Service() {
             }
 
             if (isRpcRunning()) {
-                // The Gateway is already READY: send the newly detected app immediately.
                 updateRPC(
                     CommonRpc(
                         name = appName,
@@ -197,27 +209,25 @@ class AppDetectionService : Service() {
                     )
                 )
             } else {
-                // Start the Gateway and wait for Discord's READY event before sending presence.
                 setName(appName)
                 build()
             }
         }
 
         notificationManager.notify(
-            Constants.NOTIFICATION_ID, notificationBuilder
+            Constants.NOTIFICATION_ID,
+            notificationBuilder
                 .setContentText(packageName)
                 .setLargeIcon(
-                    rpcImage = RpcImage.ApplicationIcon(packageName, this@AppDetectionService),
-                    context = this@AppDetectionService
+                    rpcImage = RpcImage.ApplicationIcon(packageName, this),
+                    context = this
                 )
                 .build()
         )
     }
 
     private fun handleDisabledPackage() {
-        if (kizzyRPC.isRpcRunning()) {
-            kizzyRPC.closeRPC()
-        }
+        if (kizzyRPC.isRpcRunning()) kizzyRPC.closeRPC()
         notificationManager.notify(Constants.NOTIFICATION_ID, createDefaultNotification())
     }
 
@@ -228,18 +238,6 @@ class AppDetectionService : Service() {
             .addAction(R.drawable.ic_apps, getString(R.string.exit), pendingIntent)
             .addAction(R.drawable.ic_apps, getString(R.string.restart), restartPendingIntent)
             .build()
-    }
-
-    private fun createStopIntent(): Intent {
-        val stopIntent = Intent(this, AppDetectionService::class.java)
-        stopIntent.action = Constants.ACTION_STOP_SERVICE
-        return stopIntent
-    }
-
-    private fun createRestartIntent(): Intent {
-        val restartIntent = Intent(this, AppDetectionService::class.java)
-        restartIntent.action = Constants.ACTION_RESTART_SERVICE
-        return restartIntent
     }
 
     private fun createPendingIntent(stopIntent: Intent): PendingIntent {

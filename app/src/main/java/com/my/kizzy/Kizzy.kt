@@ -182,6 +182,19 @@ internal fun ComponentActivity.Kizzy(
                     hasUsageAccess = usageAccessStatus.value,
                     state = viewModel.state.collectAsState().value,
                     updateAppEnabled = viewModel::updateAppEnabled,
+                    requiresRewardForApp = viewModel::requiresRewardForApp,
+                    onRewardedEnable = { onRewardEarned ->
+                        AdMobController.showRewarded(
+                            this@Kizzy,
+                            onRewardEarned
+                        ) {
+                            Toast.makeText(
+                                this@Kizzy,
+                                "The ad isn't available right now. Please try again.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
                 )
             }
             animatedComposable(Routes.CUSTOM_RPC) {

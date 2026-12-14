@@ -133,7 +133,11 @@ internal fun ComponentActivity.Kizzy(
                     showBadge = showBadge,
                     features = homeFeaturesProvider(
                         navigateTo = { route ->
-                            if (route == Routes.WEEKLY_RECAP) {
+                            if (route == Routes.WEEKLY_RECAP ||
+                                route == Routes.APPS_DETECTION ||
+                                route == Routes.MEDIA_RPC ||
+                                route == Routes.CUSTOM_RPC
+                            ) {
                                 navController.navigate(route)
                             } else {
                                 UnityAdsController.showInterstitial(this@Kizzy) {

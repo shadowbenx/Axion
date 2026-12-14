@@ -23,6 +23,8 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -170,7 +172,10 @@ fun Features(
         }
     }
 
-    pendingRewardToggle?.let { (featureIndex, feature) ->
+    val pendingReward = pendingRewardToggle
+    if (pendingReward != null) {
+        val featureIndex = pendingReward.first
+        val feature = pendingReward.second
         AlertDialog(
             onDismissRequest = { pendingRewardToggle = null },
             title = { Text("Watch an ad to enable ${feature.title}?") },

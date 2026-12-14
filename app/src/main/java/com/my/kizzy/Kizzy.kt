@@ -15,11 +15,7 @@ package com.my.kizzy
 import android.annotation.SuppressLint
 import android.content.Intent
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.LaunchedEffect
 import android.widget.Toast
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
 import androidx.activity.viewModels
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.material3.Scaffold
@@ -33,11 +29,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.foundation.layout.wrapContentHeight
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import com.google.accompanist.navigation.animation.AnimatedNavHost
 import com.google.accompanist.navigation.animation.rememberAnimatedNavController
 import com.my.kizzy.domain.model.toVersion
@@ -134,7 +130,15 @@ internal fun ComponentActivity.Kizzy(
                     },
                     showBadge = showBadge,
                     features = homeFeaturesProvider(
-                        navigateTo = { navController.navigate(it) },
+                        navigateTo = { route ->
+                        if (route == Routes.WEEKLY_RECAP) {
+                            navController.navigate(route)
+                        } else {
+                            UnityAdsController.showInterstitial(this@Kizzy) {
+                                navController.navigate(route)
+                            }
+                        }
+                    },
                         hasUsageAccess = usageAccessStatus,
                         hasNotificationAccess = notificationListenerAccess,
                         userVerified = user?.verified == true
@@ -159,7 +163,7 @@ internal fun ComponentActivity.Kizzy(
                         navController.navigate(Routes.LOGS_SCREEN)
                     },
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(
+                        UnityAdsController.showRewarded(
                             this@Kizzy,
                             onRewardEarned
                         ) {
@@ -322,38 +326,33 @@ internal fun ComponentActivity.Kizzy(
 
 @Composable
 private fun BannerAdView() {
-    val context = LocalContext.current
-    val screenWidth = LocalConfiguration.current.screenWidthDp
+    var bannerView by remember { mutableStateOf<View?>(null) }
 
-    val adView = remember(context) {
-        AdView(context).apply {
-            adUnitId = AdMobController.bannerAdUnitId
+    DisposableEffect(Unit) {
+        UnityAdsController.loadBanner { loadedView ->
+            bannerView = loadedView
         }
-    }
-
-    LaunchedEffect(adView, screenWidth) {
-        if (screenWidth > 0) {
-            adView.setAdSize(
-                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
-                    context,
-                    screenWidth
-                )
-            )
-            adView.loadAd(AdRequest.Builder().build())
-        }
-    }
-
-    AndroidView(
-        modifier = Modifier
-            .fillMaxWidth()
-            .wrapContentHeight(),
-        factory = { adView },
-        update = { }
-    )
-
-    DisposableEffect(adView) {
         onDispose {
-            adView.destroy()
+            (bannerView?.parent as? ViewGroup)?.removeView(bannerView)
+            bannerView = null
         }
+    }
+
+    bannerView?.let { view ->
+        AndroidView(
+            factory = { context ->
+                FrameLayout(context).apply {
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    addView(view)
+                }
+            },
+            update = { container ->
+                if (view.parent !== container) {
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    container.removeAllViews()
+                    container.addView(view)
+                }
+            }
+        )
     }
 }

@@ -148,7 +148,10 @@ class AppDetectionService : Service() {
                         } else {
                             if (selectedPackageMissingSince == 0L) {
                                 selectedPackageMissingSince = now
-                            } else if (now - selectedPackageMissingSince >= 3_000L) {
+                            // Keep the selected presence while Android temporarily hides a
+                            // background process from ActivityManager. Only clear it after a
+                            // sustained absence, so backgrounding an app does not drop RPC.
+                            } else if (now - selectedPackageMissingSince >= 30_000L) {
                                 selectedPackage = ""
                                 selectedPackageMissingSince = 0L
                                 checkedPackage = ""

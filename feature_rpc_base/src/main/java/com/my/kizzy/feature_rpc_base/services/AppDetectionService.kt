@@ -179,6 +179,7 @@ class AppDetectionService : Service() {
                     selectedPackage = packageName
                     selectedPackageMissingSince = 0L
                     selectedProcessIsAlive = false
+                    checkedPackage = ""
                 }
             }
         }

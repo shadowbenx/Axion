@@ -85,6 +85,15 @@ internal fun ComponentActivity.Kizzy(
     notificationListenerAccess: MutableState<Boolean>,
 ) {
     val navController = rememberAnimatedNavController()
+    val onRewardedEnable: ((() -> Unit) -> Unit) = { onRewardEarned ->
+        UnityAdsController.showRewarded(this@Kizzy, onRewardEarned) {
+            Toast.makeText(
+                this@Kizzy,
+                "The ad isn't available right now. Please try again.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     Scaffold(
         bottomBar = { BannerAdView() }
@@ -169,18 +178,7 @@ internal fun ComponentActivity.Kizzy(
                     navigateToLogsScreen = {
                         navController.navigate(Routes.LOGS_SCREEN)
                     },
-                    onRewardedEnable = { onRewardEarned ->
-                        UnityAdsController.showRewarded(
-                            this@Kizzy,
-                            onRewardEarned
-                        ) {
-                            Toast.makeText(
-                                this@Kizzy,
-                                "The ad isn't available right now. Please try again.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
+                    onRewardedEnable = onRewardedEnable
                 )
             }
             animatedComposable(Routes.WEEKLY_RECAP) {
@@ -193,6 +191,7 @@ internal fun ComponentActivity.Kizzy(
                     hasUsageAccess = usageAccessStatus.value,
                     state = viewModel.state.collectAsState().value,
                     updateAppEnabled = viewModel::updateAppEnabled,
+                    onRewardedEnable = onRewardedEnable,
                 )
             }
             animatedComposable(Routes.CUSTOM_RPC) {
@@ -200,7 +199,8 @@ internal fun ComponentActivity.Kizzy(
                 CustomRPC(
                     onBackPressed = { navController.popBackStack() },
                     state = viewModel.uiState.collectAsState().value,
-                    onEvent = viewModel::onEvent
+                    onEvent = viewModel::onEvent,
+                    onRewardedEnable = onRewardedEnable
                 )
             }
             animatedComposable(Routes.MEDIA_RPC) {
@@ -209,7 +209,8 @@ internal fun ComponentActivity.Kizzy(
                     onBackPressed = { navController.popBackStack() },
                     state = viewModel.state.collectAsState().value,
                     hasNotificationAccess = notificationListenerAccess.value,
-                    updateMediaAppEnabled = viewModel::updateMediaAppEnabled
+                    updateMediaAppEnabled = viewModel::updateMediaAppEnabled,
+                    onRewardedEnable = onRewardedEnable
                 )
             }
             animatedComposable(Routes.PROFILE) {

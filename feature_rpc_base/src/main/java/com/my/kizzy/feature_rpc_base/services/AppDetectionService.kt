@@ -46,6 +46,9 @@ class AppDetectionService : Service() {
     private var selectedPackage = ""
     private var selectedPackageMissingSince = 0L
     private var lastUsageEventTimestamp = 0L
+    private var lastProcessCheckAt = 0L
+    private var checkedPackage = ""
+    private var selectedProcessIsAlive = false
     private var detectionJob: Job? = null
 
     override fun onBind(intent: Intent): IBinder? = null
@@ -110,12 +113,19 @@ class AppDetectionService : Service() {
                     if (selectedPackage.isNotEmpty() && selectedPackage !in enabledPackages) {
                         selectedPackage = ""
                         selectedPackageMissingSince = 0L
+                        checkedPackage = ""
                         runningPackage = ""
                         handleDisabledPackage()
                     }
 
                     if (selectedPackage.isNotEmpty()) {
-                        if (isPackageProcessRunning(selectedPackage)) {
+                        if (selectedPackage != checkedPackage || now - lastProcessCheckAt >= 1_000L) {
+                            selectedProcessIsAlive = isPackageProcessRunning(selectedPackage)
+                            checkedPackage = selectedPackage
+                            lastProcessCheckAt = now
+                        }
+
+                        if (selectedProcessIsAlive) {
                             selectedPackageMissingSince = 0L
                             if (selectedPackage != runningPackage || !kizzyRPC.isRpcRunning()) {
                                 handleEnabledPackage(selectedPackage, getRpcButtons())
@@ -124,9 +134,11 @@ class AppDetectionService : Service() {
                         } else {
                             if (selectedPackageMissingSince == 0L) {
                                 selectedPackageMissingSince = now
-                            } else if (now - selectedPackageMissingSince >= 12_000L) {
+                            } else if (now - selectedPackageMissingSince >= 3_000L) {
                                 selectedPackage = ""
                                 selectedPackageMissingSince = 0L
+                                checkedPackage = ""
+                                selectedProcessIsAlive = false
                                 runningPackage = ""
                                 handleDisabledPackage()
                             }
@@ -159,6 +171,7 @@ class AppDetectionService : Service() {
                 if (packageName !in EXCLUDED_APPS && packageName in enabledPackages) {
                     selectedPackage = packageName
                     selectedPackageMissingSince = 0L
+                    selectedProcessIsAlive = false
                 }
             }
         }

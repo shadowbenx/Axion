@@ -25,6 +25,7 @@ import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
 import android.os.Build
 import android.os.IBinder
 import com.blankj.utilcode.util.AppUtils
+import com.my.kizzy.data.rpc.CommonRpc
 import com.my.kizzy.data.rpc.KizzyRPC
 import com.my.kizzy.data.rpc.RpcImage
 import com.my.kizzy.domain.model.rpc.RpcButtons
@@ -167,23 +168,41 @@ class AppDetectionService : Service() {
     }
 
     private suspend fun handleEnabledPackage(packageName: String, rpcButtons: RpcButtons) {
-        if (!kizzyRPC.isRpcRunning()) {
-            kizzyRPC.apply {
-                setName(AppUtils.getAppName(packageName))
-                setStartTimestamps(System.currentTimeMillis())
-                setStatus(Prefs[Prefs.CUSTOM_ACTIVITY_STATUS, "dnd"])
-                setLargeImage(RpcImage.ApplicationIcon(packageName, this@AppDetectionService))
-                if (Prefs[Prefs.USE_RPC_BUTTONS, false]) {
-                    with(rpcButtons) {
-                        setButton1(button1.takeIf { it.isNotEmpty() })
-                        setButton1URL(button1Url.takeIf { it.isNotEmpty() })
-                        setButton2(button2.takeIf { it.isNotEmpty() })
-                        setButton2URL(button2Url.takeIf { it.isNotEmpty() })
-                    }
+        val appName = AppUtils.getAppName(packageName)
+        val appIcon = RpcImage.ApplicationIcon(packageName, this@AppDetectionService)
+        val activityType = Prefs[Prefs.CUSTOM_ACTIVITY_TYPE, 0]
+        val activityStatus = Prefs[Prefs.CUSTOM_ACTIVITY_STATUS, "dnd"]
+
+        kizzyRPC.apply {
+            setStartTimestamps(System.currentTimeMillis())
+            setStatus(activityStatus)
+            setLargeImage(appIcon)
+
+            if (Prefs[Prefs.USE_RPC_BUTTONS, false]) {
+                with(rpcButtons) {
+                    setButton1(button1.takeIf { it.isNotEmpty() })
+                    setButton1URL(button1Url.takeIf { it.isNotEmpty() })
+                    setButton2(button2.takeIf { it.isNotEmpty() })
+                    setButton2URL(button2Url.takeIf { it.isNotEmpty() })
                 }
+            }
+
+            if (isRpcRunning()) {
+                // The Gateway is already READY: send the newly detected app immediately.
+                updateRPC(
+                    CommonRpc(
+                        name = appName,
+                        type = activityType,
+                        largeImage = appIcon
+                    )
+                )
+            } else {
+                // Start the Gateway and wait for Discord's READY event before sending presence.
+                setName(appName)
                 build()
             }
         }
+
         notificationManager.notify(
             Constants.NOTIFICATION_ID, notificationBuilder
                 .setContentText(packageName)

@@ -79,7 +79,7 @@ fun About(
                     description = "Visit the official AXION website",
                     icon = Icons.Outlined.Language
                 ) {
-                    openUrl("https://axion.site.je/index.html#download")
+                    openUrl("https://axion.site.je")
                 }
             }
             item {

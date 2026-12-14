@@ -7,15 +7,15 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
-import com.unity3d.ads.BannerErrorInfo
-import com.unity3d.ads.BannerView
+import com.unity3d.services.banners.BannerErrorInfo
+import com.unity3d.services.banners.BannerView
 import com.unity3d.ads.IUnityAdsInitializationListener
 import com.unity3d.ads.IUnityAdsLoadListener
 import com.unity3d.ads.IUnityAdsShowListener
 import com.unity3d.ads.UnityAds
 import com.unity3d.ads.UnityAdsLoadOptions
 import com.unity3d.ads.UnityAdsShowOptions
-import com.unity3d.ads.UnityBannerSize
+import com.unity3d.services.banners.UnityBannerSize
 
 /**
  * Unity Ads integration for AXION using the stable 4.18 Android API.

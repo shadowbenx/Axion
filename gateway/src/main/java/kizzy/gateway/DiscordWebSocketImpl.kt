@@ -34,11 +34,13 @@ open class DiscordWebSocketImpl(
     private var heartbeatInterval = 0L
     private var resumeGatewayUrl: String? = null
     private var heartbeatJob: Job? = null
-    private var connected = false
+    private var connectionJob: Job? = null
+    @Volatile private var explicitlyClosed = false
+    @Volatile private var connected = false
     private var client: HttpClient = HttpClient {
         install(WebSockets)
     }
-    private val json = Json{
+    private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
@@ -47,59 +49,62 @@ open class DiscordWebSocketImpl(
         get() = SupervisorJob() + Dispatchers.Default
 
     override suspend fun connect() {
-        launch {
-            try {
-                logger.i("Gateway","Connect called")
-                val url = resumeGatewayUrl ?: gatewayUrl
-                websocket = client.webSocketSession(url)
+        explicitlyClosed = false
+        if (connectionJob?.isActive == true) return
 
-                // start receiving messages
-                websocket!!.incoming.receiveAsFlow()
-                    .collect {
-                        when (it) {
-                            is Frame.Text -> {
-                                val jsonString = it.readText()
-                                onMessage(jsonString)
-                            }
-                            else -> {}
-                        }
+        connectionJob = launch {
+            var retryDelay = 1_000L
+            while (isActive && !explicitlyClosed) {
+                try {
+                    val url = resumeGatewayUrl ?: gatewayUrl
+                    logger.i("Gateway", "Connecting to Discord Gateway")
+                    val session = client.webSocketSession(url)
+                    websocket = session
+
+                    session.incoming.receiveAsFlow().collect { frame ->
+                        if (frame is Frame.Text) onMessage(frame.readText())
                     }
-                handleClose()
-            } catch (e: Exception) {
-                logger.e("Gateway",e.message?:"")
-                close()
+
+                    val close = session.closeReason?.await()
+                    logger.w(
+                        "Gateway",
+                        "Socket closed: code=${close?.code}, reason=${close?.message}"
+                    )
+                    if (close?.code?.toInt() == 4007 || close?.code?.toInt() == 4009) {
+                        sequence = 0
+                        sessionId = null
+                        resumeGatewayUrl = null
+                    }
+                    retryDelay = if (close?.code?.toInt() == 4000) 200L else 1_000L
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    logger.e("Gateway", exception.message ?: "WebSocket connection failed")
+                    retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
+                } finally {
+                    connected = false
+                    heartbeatJob?.cancel()
+                    heartbeatJob = null
+                    websocket = null
+                }
+
+                if (!explicitlyClosed && isActive) delay(retryDelay)
             }
         }
     }
 
-    private suspend fun handleClose(){
-        heartbeatJob?.cancel()
-        connected = false
-        val close = websocket?.closeReason?.await()
-        logger.w("Gateway","Closed with code: ${close?.code}, " +
-                "reason: ${close?.message}, " +
-                "can_reconnect: ${close?.code?.toInt() == 4000}")
-        if (close?.code?.toInt() == 4000) {
-            delay(200.milliseconds)
-            connect()
-        } else
-            close()
-    }
-
     private suspend fun onMessage(jsonString: String) {
         val payload = json.decodeFromString<Payload>(jsonString)
-        logger.d("Gateway","Received op:${payload.op}, seq:${payload.s}, event :${payload.t}")
+        logger.d("Gateway", "Received op:${payload.op}, seq:${payload.s}, event:${payload.t}")
 
-        payload.s?.let {
-            sequence = it
-        }
+        payload.s?.let { sequence = it }
         when (payload.op) {
             DISPATCH -> payload.handleDispatch(jsonString)
             HEARTBEAT -> sendHeartBeat()
             RECONNECT -> reconnectWebSocket()
             INVALID_SESSION -> handleInvalidSession()
             HELLO -> handleHello(jsonString)
-            else -> {}
+            else -> Unit
         }
     }
 
@@ -109,85 +114,59 @@ open class DiscordWebSocketImpl(
                 val ready = decodePayloadData<Ready>(jsonString) ?: return
                 sessionId = ready.sessionId
                 resumeGatewayUrl = ready.resumeGatewayUrl + "/?v=10&encoding=json"
-                logger.i("Gateway","resume_gateway_url updated to $resumeGatewayUrl")
-                logger.i("Gateway","session_id updated to $sessionId")
+                logger.i("Gateway", "Discord Gateway session is ready")
                 connected = true
-                return
             }
-            "RESUMED" -> {
-                logger.i("Gateway","Session Resumed")
-            }
-            else -> {}
+            "RESUMED" -> logger.i("Gateway", "Discord Gateway session resumed")
         }
     }
 
-    private suspend inline fun handleInvalidSession() {
-        logger.i("Gateway","Handling Invalid Session")
-        logger.d("Gateway","Sending Identify after 150ms")
+    private suspend fun handleInvalidSession() {
+        logger.i("Gateway", "Handling invalid session")
         delay(150)
         sendIdentify()
     }
 
-    private suspend inline fun handleHello(jsonString: String) {
-        if (sequence > 0 && !sessionId.isNullOrBlank()) {
-            sendResume()
-        } else {
-            sendIdentify()
-        }
+    private suspend fun handleHello(jsonString: String) {
+        if (sequence > 0 && !sessionId.isNullOrBlank()) sendResume() else sendIdentify()
         heartbeatInterval = decodePayloadData<Heartbeat>(jsonString)?.heartbeatInterval ?: return
-        logger.i("Gateway","Setting heartbeatInterval= $heartbeatInterval")
         startHeartbeatJob(heartbeatInterval)
     }
 
-    protected fun decodeReady(jsonString: String): Ready? {
-        return decodePayloadData(jsonString)
-    }
+    protected fun decodeReady(jsonString: String): Ready? = decodePayloadData(jsonString)
 
     private inline fun <reified T> decodePayloadData(jsonString: String): T? {
         return json.decodeFromString<PayloadData<T>>(jsonString).d
     }
 
     private suspend fun sendHeartBeat() {
-        logger.i("Gateway","Sending $HEARTBEAT with seq: $sequence")
         send(
             op = HEARTBEAT,
-            d = if (sequence == 0) "null" else sequence.toString(),
+            d = if (sequence == 0) "null" else sequence.toString()
         )
     }
 
-    private suspend inline fun reconnectWebSocket() {
+    private suspend fun reconnectWebSocket() {
         websocket?.close(
-            CloseReason(
-                code = 4000,
-                message = "Attempting to reconnect"
-            )
+            CloseReason(code = 4000, message = "Attempting to reconnect")
         )
     }
 
     private suspend fun sendIdentify() {
-        logger.i("Gateway","Sending $IDENTIFY")
-        send(
-            op = IDENTIFY,
-            d = token.toIdentifyPayload()
-        )
+        send(op = IDENTIFY, d = token.toIdentifyPayload())
     }
 
     private suspend fun sendResume() {
-        logger.i("Gateway","Sending $RESUME")
         send(
             op = RESUME,
-            d = Resume(
-                seq = sequence,
-                sessionId = sessionId,
-                token = token
-            )
+            d = Resume(seq = sequence, sessionId = sessionId, token = token)
         )
     }
 
     private fun startHeartbeatJob(interval: Long) {
         heartbeatJob?.cancel()
         heartbeatJob = launch {
-            while (isActive) {
+            while (isActive && !explicitlyClosed) {
                 sendHeartBeat()
                 delay(interval)
             }
@@ -199,46 +178,39 @@ open class DiscordWebSocketImpl(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun isWebSocketConnected(): Boolean {
-        // A transport socket is not ready for presence updates until Discord sends READY.
-        return isSocketConnectedToAccount()
-    }
+    override fun isWebSocketConnected(): Boolean = isSocketConnectedToAccount()
 
     private suspend inline fun <reified T> send(op: OpCode, d: T?) {
         if (websocket?.isActive == true) {
-            val payload = json.encodeToString(
-                OutgoingPayload(
-                    op = op,
-                    d = d,
-                )
-            )
+            val payload = json.encodeToString(OutgoingPayload(op = op, d = d))
             websocket?.send(Frame.Text(payload))
         }
     }
 
     override fun close() {
+        explicitlyClosed = true
+        connected = false
         heartbeatJob?.cancel()
         heartbeatJob = null
-        this.cancel()
-        resumeGatewayUrl = null
-        sessionId = null
-        connected = false
+        connectionJob?.cancel()
+        connectionJob = null
         runBlocking {
             websocket?.close()
-            logger.e("Gateway","Connection to gateway closed")
+            websocket = null
+            logger.i("Gateway", "Connection to gateway closed")
         }
+        sequence = 0
+        sessionId = null
+        resumeGatewayUrl = null
     }
 
     override suspend fun sendActivity(presence: Presence) {
-        // TODO : Figure out a better way to wait for socket to be connected to account
-        while (!isSocketConnectedToAccount()){
+        while (!isSocketConnectedToAccount() && !explicitlyClosed) {
             delay(10.milliseconds)
         }
-        logger.i("Gateway","Sending $PRESENCE_UPDATE")
-        send(
-            op = PRESENCE_UPDATE,
-            d = presence
-        )
+        if (isSocketConnectedToAccount()) {
+            logger.i("Gateway", "Sending presence update")
+            send(op = PRESENCE_UPDATE, d = presence)
+        }
     }
-
 }

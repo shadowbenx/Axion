@@ -37,6 +37,7 @@ open class DiscordWebSocketImpl(
     private var connectionJob: Job? = null
     @Volatile private var explicitlyClosed = false
     @Volatile private var connected = false
+    @Volatile private var pendingPresence: Presence? = null
     private var client: HttpClient = HttpClient {
         install(WebSockets)
     }
@@ -116,8 +117,13 @@ open class DiscordWebSocketImpl(
                 resumeGatewayUrl = ready.resumeGatewayUrl + "/?v=10&encoding=json"
                 logger.i("Gateway", "Discord Gateway session is ready")
                 connected = true
+                launch { flushPendingPresence() }
             }
-            "RESUMED" -> logger.i("Gateway", "Discord Gateway session resumed")
+            "RESUMED" -> {
+                connected = true
+                logger.i("Gateway", "Discord Gateway session resumed")
+                launch { flushPendingPresence() }
+            }
         }
     }
 
@@ -177,6 +183,14 @@ open class DiscordWebSocketImpl(
         return connected && websocket?.isActive == true
     }
 
+    private suspend fun flushPendingPresence() {
+        val queuedPresence = pendingPresence ?: return
+        if (isSocketConnectedToAccount()) {
+            send(op = PRESENCE_UPDATE, d = queuedPresence)
+            if (pendingPresence === queuedPresence) pendingPresence = null
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun isWebSocketConnected(): Boolean = isSocketConnectedToAccount()
 
@@ -202,15 +216,15 @@ open class DiscordWebSocketImpl(
         sequence = 0
         sessionId = null
         resumeGatewayUrl = null
+        pendingPresence = null
     }
 
     override suspend fun sendActivity(presence: Presence) {
-        while (!isSocketConnectedToAccount() && !explicitlyClosed) {
-            delay(10.milliseconds)
-        }
+        // Keep only the latest requested activity while the Gateway reconnects.
+        pendingPresence = presence
         if (isSocketConnectedToAccount()) {
             logger.i("Gateway", "Sending presence update")
-            send(op = PRESENCE_UPDATE, d = presence)
+            flushPendingPresence()
         }
     }
 }

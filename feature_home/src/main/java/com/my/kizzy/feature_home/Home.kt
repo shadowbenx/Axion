@@ -335,9 +335,10 @@ fun HomeScreenPreview() {
         navigateToStyleAndAppearance = { },
         navigateToLanguages = { },
         navigateToAbout = { },
-        navigateToRpcSettings = { }) {
-
-    }
+        navigateToRpcSettings = { },
+        navigateToLogsScreen = { },
+        onRewardedEnable = { onRewardEarned -> onRewardEarned() }
+    )
 }
 
 val fakeFeatures = listOf(

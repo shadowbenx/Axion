@@ -249,6 +249,12 @@ class KizzyRPC(
         url?.let { buttonUrl.add(it) }
         return this
     }
+
+    fun clearButtons(): KizzyRPC {
+        buttons.clear()
+        buttonUrl.clear()
+        return this
+    }
     /**
      * Streaming Url
      * @param url The streaming type currently only supports Twitch and YouTube.

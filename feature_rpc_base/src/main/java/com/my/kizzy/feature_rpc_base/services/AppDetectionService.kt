@@ -110,10 +110,8 @@ class AppDetectionService : Service() {
 
         scope.launch {
             while (isActive) {
-                val queryUsageStats = getUsageStats()
-
-                // Read the selection on every pass so changes made in the app take effect
-                // immediately without restarting the foreground service.
+                // Read the selection and foreground usage stats on every pass so changes
+                // made in the app take effect without restarting the foreground service.
                 val enabledPackages = getEnabledPackages()
                 val queryUsageStats = getUsageStats()
                 val packageName = queryUsageStats?.let(::getLatestPackageName)

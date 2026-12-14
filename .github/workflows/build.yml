@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - master
+      - fix/rewarded-app-selection-and-login
 
 permissions:
   contents: write

@@ -85,7 +85,7 @@ internal object UnityAdsController {
                         }
                         pending to banners
                     }
-                    callbacks.first?.onUnavailable()
+                    callbacks.first?.onUnavailable?.invoke()
                     callbacks.second.forEach { callback ->
                         mainHandler.post { callback(null) }
                     }
@@ -297,7 +297,7 @@ internal object UnityAdsController {
                         pendingRewardShow.also { pendingRewardShow = null }
                     }
                     Log.w("AXION-UnityAds", "Rewarded load failed: $error - $message")
-                    pending?.onUnavailable()
+                    pending?.onUnavailable?.invoke()
                 }
             }
         )

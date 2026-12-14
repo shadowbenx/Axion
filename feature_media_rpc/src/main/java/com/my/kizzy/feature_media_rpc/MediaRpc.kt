@@ -83,6 +83,7 @@ fun MediaRPC(
     state: MediaAppsState,
     hasNotificationAccess: Boolean,
     updateMediaAppEnabled: (String) -> Unit,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { it() },
 ) {
     val context = LocalContext.current
     var mediaRpcRunning by remember { mutableStateOf(AppUtils.mediaRpcRunning()) }
@@ -154,16 +155,17 @@ fun MediaRPC(
                 isChecked = mediaRpcRunning,
                 enabled = hasNotificationAccess
             ) {
-                mediaRpcRunning = !mediaRpcRunning
-                when (mediaRpcRunning) {
-                    true -> {
+                if (mediaRpcRunning) {
+                    mediaRpcRunning = false
+                    context.stopService(Intent(context, MediaRpcService::class.java))
+                } else {
+                    onRewardedEnable {
+                        mediaRpcRunning = true
                         context.stopService(Intent(context, AppDetectionService::class.java))
                         context.stopService(Intent(context, CustomRpcService::class.java))
                         context.stopService(Intent(context, ExperimentalRpc::class.java))
                         context.startService(Intent(context, MediaRpcService::class.java))
                     }
-
-                    false -> context.stopService(Intent(context, MediaRpcService::class.java))
                 }
             }
             LazyColumn {

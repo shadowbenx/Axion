@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,8 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,8 +46,10 @@ import com.my.kizzy.ui.components.KSwitch
 @Composable
 fun Features(
     homeItems: List<HomeFeature> = emptyList(),
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { onRewardEarned -> onRewardEarned() },
     onValueUpdate: (Int) -> Unit
 ) {
+    var pendingRewardToggle by remember { mutableStateOf<Pair<Int, HomeFeature>?>(null) }
     val uriHandler = LocalUriHandler.current
     val cardWidth = (LocalConfiguration.current.screenWidthDp.dp - 40.dp) / 2
     val inactiveBrush = Brush.linearGradient(
@@ -124,8 +129,13 @@ fun Features(
                                     checked = feature.isChecked,
                                     modifier = Modifier.rotate(-90f),
                                     onClick = {
-                                        feature.onCheckedChange(!feature.isChecked)
-                                        onValueUpdate(index)
+                                        val enable = !feature.isChecked
+                                        if (enable && feature.requiresReward) {
+                                            pendingRewardToggle = index to feature
+                                        } else {
+                                            feature.onCheckedChange(enable)
+                                            onValueUpdate(index)
+                                        }
                                     }
                                 )
                             }
@@ -158,5 +168,36 @@ fun Features(
                 card()
             }
         }
+    }
+
+    pendingRewardToggle?.let { (featureIndex, feature) ->
+        AlertDialog(
+            onDismissRequest = { pendingRewardToggle = null },
+            title = { Text("Watch an ad to enable ${feature.title}?") },
+            text = {
+                Text(
+                    "Watch the rewarded ad to completion to turn on ${feature.title}. " +
+                        "If you close it early, the feature will stay off."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRewardToggle = null
+                        onRewardedEnable {
+                            feature.onCheckedChange(true)
+                            onValueUpdate(featureIndex)
+                        }
+                    }
+                ) {
+                    Text("Watch ad")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRewardToggle = null }) {
+                    Text("Not now")
+                }
+            }
+        )
     }
 }

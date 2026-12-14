@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.viewinterop.AndroidView
 import android.view.View
 import android.view.ViewGroup
@@ -131,14 +133,14 @@ internal fun ComponentActivity.Kizzy(
                     showBadge = showBadge,
                     features = homeFeaturesProvider(
                         navigateTo = { route ->
-                        if (route == Routes.WEEKLY_RECAP) {
-                            navController.navigate(route)
-                        } else {
-                            UnityAdsController.showInterstitial(this@Kizzy) {
+                            if (route == Routes.WEEKLY_RECAP) {
                                 navController.navigate(route)
+                            } else {
+                                UnityAdsController.showInterstitial(this@Kizzy) {
+                                    navController.navigate(route)
+                                }
                             }
-                        }
-                    },
+                        },
                         hasUsageAccess = usageAccessStatus,
                         hasNotificationAccess = notificationListenerAccess,
                         userVerified = user?.verified == true
@@ -340,6 +342,7 @@ private fun BannerAdView() {
 
     bannerView?.let { view ->
         AndroidView(
+            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
             factory = { context ->
                 FrameLayout(context).apply {
                     (view.parent as? ViewGroup)?.removeView(view)

@@ -89,6 +89,7 @@ fun CustomRPC(
     state: UiState = UiState(),
     onBackPressed: () -> Unit,
     onEvent: (UiEvent) -> Unit = {},
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { it() },
 ) {
     val snackBarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -96,7 +97,8 @@ fun CustomRPC(
         onBackPressed = onBackPressed,
         onEvent = onEvent,
         snackBarHostState = snackBarHostState,
-        state = state
+        state = state,
+        onRewardedEnable = onRewardedEnable
     )
     if (state.showBottomSheet) {
         BottomSheet(onEvent = onEvent, onDismiss = {
@@ -168,8 +170,8 @@ fun CustomRpcScreen(
     state: UiState,
     onBackPressed: () -> Unit,
     onEvent: (UiEvent) -> Unit,
-
-    ) {
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit,
+) {
     val scrollBehavior =
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
             rememberTopAppBarState(),
@@ -203,7 +205,8 @@ fun CustomRpcScreen(
             RpcTextFieldsColumn(
                 snackBarHostState = snackBarHostState,
                 uiState = state,
-                onEvent = onEvent
+                onEvent = onEvent,
+                onRewardedEnable = onRewardedEnable
             )
         }
     }
@@ -214,6 +217,7 @@ private fun RpcTextFieldsColumn(
     onEvent: (UiEvent) -> Unit,
     uiState: UiState,
     snackBarHostState: SnackbarHostState,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -228,9 +232,12 @@ private fun RpcTextFieldsColumn(
                 title = stringResource(id = R.string.enable_customRpc),
                 isChecked = isCustomRpcEnabled
             ) {
-                isCustomRpcEnabled = !isCustomRpcEnabled
-                when (isCustomRpcEnabled) {
-                    true -> {
+                if (isCustomRpcEnabled) {
+                    isCustomRpcEnabled = false
+                    context.stopService(Intent(context, CustomRpcService::class.java))
+                } else {
+                    onRewardedEnable {
+                        isCustomRpcEnabled = true
                         context.stopService(Intent(context, AppDetectionService::class.java))
                         context.stopService(Intent(context, MediaRpcService::class.java))
                         context.stopService(Intent(context, ExperimentalRpc::class.java))
@@ -240,8 +247,6 @@ private fun RpcTextFieldsColumn(
                         Prefs[Prefs.LAST_RUN_CUSTOM_RPC] = string
                         context.startService(intent)
                     }
-
-                    false -> context.stopService(Intent(context, CustomRpcService::class.java))
                 }
             }
         }

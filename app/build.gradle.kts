@@ -10,7 +10,7 @@ android {
     namespace = "com.my.kizzy"
 
     defaultConfig {
-        applicationId = "com.my.kizzy"
+        applicationId = "com.axion.app"
         manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
         versionCode = libs.versions.version.code.get().toInt()
         versionName = libs.versions.version.name.get()

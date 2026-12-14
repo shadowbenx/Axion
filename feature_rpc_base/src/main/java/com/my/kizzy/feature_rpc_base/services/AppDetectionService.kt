@@ -141,7 +141,7 @@ class AppDetectionService : Service() {
                                 handleEnabledPackage(selectedPackage, getRpcButtons())
                                 runningPackage = selectedPackage
                                 lastRpcRecoveryAt = now
-                            } else if (!kizzyRPC.isRpcRunning() && now - lastRpcRecoveryAt >= 5_000L) {
+                            } else if (!kizzyRPC.isRpcRunning() && now - lastRpcRecoveryAt >= 1_000L) {
                                 handleEnabledPackage(selectedPackage, getRpcButtons())
                                 lastRpcRecoveryAt = now
                             }

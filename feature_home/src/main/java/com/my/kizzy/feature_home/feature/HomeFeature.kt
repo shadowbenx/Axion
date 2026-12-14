@@ -28,5 +28,6 @@ data class HomeFeature(
     val showSwitch: Boolean = true,
     val shape: RoundedCornerShape = RoundedCornerShape(0.dp),
     val tooltipText: String = "",
-    val featureDocsLink: String = ""
+    val featureDocsLink: String = "",
+    val requiresReward: Boolean = false
 )

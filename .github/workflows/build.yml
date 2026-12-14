@@ -51,19 +51,22 @@ jobs:
           set -o pipefail
           ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
-      - name: Build debug APK (no signing secrets found)
-        if: steps.sign.outputs.signed != 'true'
+      - name: Build debug APK (Unity test mode)
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee -a build.log
 
-      - name: Prepare lowercase APK filename
+      - name: Prepare APK filenames
         run: |
-          APK=$(find app/build/outputs/apk -type f -name '*.apk' | head -n 1)
-          test -n "$APK" || { echo "::error::No APK was produced"; exit 1; }
-          cp "$APK" axion-v1.1.2.apk
-          ls -lh axion-v1.1.2.apk
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$DEBUG_APK" || { echo "::error::No debug APK was produced"; exit 1; }
+          cp "$DEBUG_APK" axion-v1.1.2.apk
+          RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+          if [ -f "$RELEASE_APK" ]; then
+            cp "$RELEASE_APK" axion-v1.1.2-release.apk
+          fi
+          ls -lh axion-v1.1.2*.apk
 
       - name: Upload outputs
         uses: actions/upload-artifact@v4
@@ -71,6 +74,7 @@ jobs:
           name: axion-v1.1.2
           path: |
             axion-v1.1.2.apk
+            axion-v1.1.2-release.apk
             app/build/outputs/bundle/**/*.aab
           if-no-files-found: error
 

@@ -2,13 +2,14 @@ name: AXION Build
 
 # Builds on every master update and can also be run manually.
 # Uses production signing only when release signing secrets exist; otherwise
-# creates a debug APK with Google's official test ad units.
+# creates a debug APK with Unity Ads test mode.
 
 on:
   workflow_dispatch:
   push:
     branches:
       - master
+      - unity-ads-latency-fix
 
 permissions:
   contents: write

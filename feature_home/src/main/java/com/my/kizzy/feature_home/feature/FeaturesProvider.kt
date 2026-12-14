@@ -41,6 +41,7 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_appDetection),
             icon = R.drawable.ic_apps,
             route = Routes.APPS_DETECTION,
+            requiresReward = true,
             isChecked = AppUtils.appDetectionRunning(),
             showSwitch = hasUsageAccess.value,
             onClick = {
@@ -62,6 +63,7 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_mediaRpc),
             icon = R.drawable.ic_media_rpc,
             route = Routes.MEDIA_RPC,
+            requiresReward = true,
             isChecked = AppUtils.mediaRpcRunning(),
             showSwitch = hasNotificationAccess.value,
             onClick = {
@@ -83,6 +85,7 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_customRpc),
             icon = R.drawable.ic_rpc_placeholder,
             route = Routes.CUSTOM_RPC,
+            requiresReward = true,
             isChecked = AppUtils.customRpcRunning(),
             onClick = {
                 navigateTo(it)

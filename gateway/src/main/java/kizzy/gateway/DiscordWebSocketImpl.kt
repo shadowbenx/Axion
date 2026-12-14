@@ -40,13 +40,13 @@ open class DiscordWebSocketImpl(
     private var client: HttpClient = HttpClient {
         install(WebSockets)
     }
+    private val scopeJob = SupervisorJob()
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
-    override val coroutineContext: CoroutineContext
-        get() = SupervisorJob() + Dispatchers.Default
+    override val coroutineContext: CoroutineContext = scopeJob + Dispatchers.Default
 
     override suspend fun connect() {
         explicitlyClosed = false

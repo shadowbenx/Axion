@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.viewinterop.AndroidView
+import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -332,14 +333,16 @@ internal fun ComponentActivity.Kizzy(
 
 @Composable
 private fun BannerAdView() {
+    val activity = LocalContext.current as? Activity ?: return
     var bannerView by remember { mutableStateOf<View?>(null) }
 
-    DisposableEffect(Unit) {
-        UnityAdsController.loadBanner { loadedView ->
+    DisposableEffect(activity) {
+        UnityAdsController.loadBanner(activity) { loadedView ->
             bannerView = loadedView
         }
         onDispose {
             (bannerView?.parent as? ViewGroup)?.removeView(bannerView)
+            UnityAdsController.destroyBanner()
             bannerView = null
         }
     }

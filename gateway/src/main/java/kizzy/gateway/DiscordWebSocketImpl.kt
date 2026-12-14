@@ -200,7 +200,8 @@ open class DiscordWebSocketImpl(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun isWebSocketConnected(): Boolean {
-        return websocket?.incoming != null && websocket?.outgoing?.isClosedForSend == false
+        // A transport socket is not ready for presence updates until Discord sends READY.
+        return isSocketConnectedToAccount()
     }
 
     private suspend inline fun <reified T> send(op: OpCode, d: T?) {

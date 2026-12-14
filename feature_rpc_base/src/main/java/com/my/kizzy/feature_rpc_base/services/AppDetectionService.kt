@@ -217,24 +217,27 @@ class AppDetectionService : Service() {
 
         // Send the activity name first. Resolving an uncached app icon uploads it to Discord,
         // so that work must never block app detection or the initial presence update.
+        val isNewPackage = packageName != runningPackage
         kizzyRPC.apply {
-            setStartTimestamps(System.currentTimeMillis())
-            setStatus(activityStatus)
-            setLargeImage(null)
-
-            if (Prefs[Prefs.USE_RPC_BUTTONS, false]) {
-                with(rpcButtons) {
-                    setButton1(button1.takeIf { it.isNotEmpty() })
-                    setButton1URL(button1Url.takeIf { it.isNotEmpty() })
-                    setButton2(button2.takeIf { it.isNotEmpty() })
-                    setButton2URL(button2Url.takeIf { it.isNotEmpty() })
+            if (isNewPackage) {
+                setStartTimestamps(System.currentTimeMillis())
+                clearButtons()
+                if (Prefs[Prefs.USE_RPC_BUTTONS, false]) {
+                    with(rpcButtons) {
+                        setButton1(button1.takeIf { it.isNotEmpty() })
+                        setButton1URL(button1Url.takeIf { it.isNotEmpty() })
+                        setButton2(button2.takeIf { it.isNotEmpty() })
+                        setButton2URL(button2Url.takeIf { it.isNotEmpty() })
+                    }
                 }
             }
+            setName(appName)
+            setStatus(activityStatus)
+            setLargeImage(null)
 
             if (isRpcRunning()) {
                 updateRPC(CommonRpc(name = appName, type = activityType))
             } else {
-                setName(appName)
                 build()
             }
         }

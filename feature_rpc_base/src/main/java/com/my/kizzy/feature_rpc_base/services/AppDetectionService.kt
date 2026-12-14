@@ -294,7 +294,7 @@ class AppDetectionService : Service() {
         iconUploadJob?.cancel()
         notificationIconJob?.cancel()
         iconUploadPackage = ""
-        if (kizzyRPC.isRpcRunning()) kizzyRPC.closeRPC()
+        kizzyRPC.closeRPC()
         notificationManager.notify(Constants.NOTIFICATION_ID, createDefaultNotification())
     }
 

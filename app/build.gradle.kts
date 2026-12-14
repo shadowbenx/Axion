@@ -11,7 +11,6 @@ android {
 
     defaultConfig {
         applicationId = "com.axion.app"
-        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
         versionCode = libs.versions.version.code.get().toInt()
         versionName = libs.versions.version.name.get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -33,7 +32,6 @@ android {
     }
     buildTypes {
         release {
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-3449812173238940~1437919646"
             isShrinkResources = true
             isMinifyEnabled = true
             if (!System.getenv("AXION_KEYSTORE_FILE").isNullOrEmpty()) {
@@ -62,7 +60,7 @@ configurations.all {
     }
 }
 dependencies {
-    implementation(libs.google.mobile.ads)
+    implementation(libs.unity.ads)
     implementation (projects.domain)
     implementation (projects.theme)
     implementation (projects.featureStartup)

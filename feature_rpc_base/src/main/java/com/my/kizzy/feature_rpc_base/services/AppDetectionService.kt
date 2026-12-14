@@ -324,6 +324,6 @@ class AppDetectionService : Service() {
     }
 
     companion object {
-        val EXCLUDED_APPS = listOf("com.my.kizzy", "com.discord")
+        val EXCLUDED_APPS = listOf("com.axion.app", "com.my.kizzy", "com.discord")
     }
 }

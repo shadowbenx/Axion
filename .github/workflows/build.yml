@@ -10,6 +10,7 @@ on:
     branches:
       - master
       - fix/rewarded-app-selection-and-login
+      - fix/app-detection-refresh-and-presence-latency
 
 permissions:
   contents: write

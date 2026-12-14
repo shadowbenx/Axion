@@ -211,7 +211,6 @@ class AppDetectionService : Service() {
 
     private suspend fun handleEnabledPackage(packageName: String, rpcButtons: RpcButtons) {
         val appName = AppUtils.getAppName(packageName)
-        val appIcon = RpcImage.ApplicationIcon(packageName, this)
         val activityType = Prefs[Prefs.CUSTOM_ACTIVITY_TYPE, 0]
         val activityStatus = Prefs[Prefs.CUSTOM_ACTIVITY_STATUS, "dnd"]
 
@@ -241,6 +240,8 @@ class AppDetectionService : Service() {
                 build()
             }
         }
+
+        val appIcon = RpcImage.ApplicationIcon(packageName, this)
 
         // Keep a single icon upload for the currently selected app. If it completes, the
         // cached icon is applied without delaying the activity name.

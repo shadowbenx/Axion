@@ -61,15 +61,15 @@ jobs:
         run: |
           APK=$(find app/build/outputs/apk -type f -name '*.apk' | head -n 1)
           test -n "$APK" || { echo "::error::No APK was produced"; exit 1; }
-          cp "$APK" axion-v1.1.1.apk
-          ls -lh axion-v1.1.1.apk
+          cp "$APK" axion-v1.1.2.apk
+          ls -lh axion-v1.1.2.apk
 
       - name: Upload outputs
         uses: actions/upload-artifact@v4
         with:
-          name: axion-v1.1.1
+          name: axion-v1.1.2
           path: |
-            axion-v1.1.1.apk
+            axion-v1.1.2.apk
             app/build/outputs/bundle/**/*.aab
           if-no-files-found: error
 

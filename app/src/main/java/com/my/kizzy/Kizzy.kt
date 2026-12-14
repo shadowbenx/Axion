@@ -14,15 +14,12 @@ package com.my.kizzy
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.height
-import android.webkit.WebViewClient
-import android.webkit.WebView
-import android.webkit.WebResourceRequest
-import android.webkit.WebChromeClient
-import android.webkit.CookieManager
-import android.webkit.WebSettings
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.LaunchedEffect
+import android.widget.Toast
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
 import androidx.activity.viewModels
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.material3.Scaffold
@@ -41,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.navigation.NavController
 import com.google.accompanist.navigation.animation.AnimatedNavHost
 import com.google.accompanist.navigation.animation.rememberAnimatedNavController
 import com.my.kizzy.domain.model.toVersion
@@ -90,21 +86,6 @@ internal fun ComponentActivity.Kizzy(
     notificationListenerAccess: MutableState<Boolean>,
 ) {
     val navController = rememberAnimatedNavController()
-
-    DisposableEffect(navController) {
-        var isFirstDestination = true
-        val destinationListener = NavController.OnDestinationChangedListener { _, _, _ ->
-            if (isFirstDestination) {
-                isFirstDestination = false
-            } else {
-                // AdMob interstitial disabled: ads now come from the HilltopAds banner below.
-            }
-        }
-        navController.addOnDestinationChangedListener(destinationListener)
-        onDispose {
-            navController.removeOnDestinationChangedListener(destinationListener)
-        }
-    }
 
     Scaffold(
         bottomBar = { BannerAdView() }
@@ -176,6 +157,18 @@ internal fun ComponentActivity.Kizzy(
                     },
                     navigateToLogsScreen = {
                         navController.navigate(Routes.LOGS_SCREEN)
+                    },
+                    onRewardedEnable = { onRewardEarned ->
+                        AdMobController.showRewarded(
+                            this@Kizzy,
+                            onRewardEarned
+                        ) {
+                            Toast.makeText(
+                                this@Kizzy,
+                                "The ad isn't available right now. Please try again.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 )
             }
@@ -327,60 +320,40 @@ internal fun ComponentActivity.Kizzy(
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun BannerAdView() {
-    // HilltopAds banner: the ad script lives on the verified AXION website page and is shown in a small WebView.
+    val context = LocalContext.current
+    val screenWidth = LocalConfiguration.current.screenWidthDp
+
+    val adView = remember(context) {
+        AdView(context).apply {
+            adUnitId = AdMobController.bannerAdUnitId
+        }
+    }
+
+    LaunchedEffect(adView, screenWidth) {
+        if (screenWidth > 0) {
+            adView.setAdSize(
+                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
+                    context,
+                    screenWidth
+                )
+            )
+            adView.loadAd(AdRequest.Builder().build())
+        }
+    }
+
     AndroidView(
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp),
-        factory = { ctx ->
-            WebView(ctx).apply {
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
-
-                // Ad networks commonly rely on third-party cookies and browser storage.
-                // Android WebView blocks third-party cookies by default on many versions.
-                CookieManager.getInstance().setAcceptCookie(true)
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.databaseEnabled = true
-                settings.loadsImagesAutomatically = true
-                settings.blockNetworkImage = false
-                settings.javaScriptCanOpenWindowsAutomatically = true
-                settings.setSupportMultipleWindows(false)
-                settings.cacheMode = WebSettings.LOAD_DEFAULT
-
-                // Let the ad network's JavaScript run with the same browser support
-                // expected by its hosted banner page.
-                webChromeClient = WebChromeClient()
-
-                isVerticalScrollBarEnabled = false
-                isHorizontalScrollBarEnabled = false
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView,
-                        request: WebResourceRequest
-                    ): Boolean {
-                        // Taps on the ad open in the browser, never inside AXION.
-                        if (request.isForMainFrame && request.hasGesture()) {
-                            try {
-                                ctx.startActivity(
-                                    Intent(Intent.ACTION_VIEW, request.url)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            } catch (_: Exception) {
-                            }
-                            return true
-                        }
-                        return false
-                    }
-                }
-                loadUrl("https://shadowbenx.github.io/banner.html")
-            }
-        },
-        onRelease = { it.destroy() }
+            .wrapContentHeight(),
+        factory = { adView },
+        update = { }
     )
+
+    DisposableEffect(adView) {
+        onDispose {
+            adView.destroy()
+        }
+    }
 }

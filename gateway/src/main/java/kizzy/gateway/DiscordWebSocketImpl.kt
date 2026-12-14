@@ -38,6 +38,7 @@ open class DiscordWebSocketImpl(
     @Volatile private var explicitlyClosed = false
     @Volatile private var connected = false
     @Volatile private var pendingPresence: Presence? = null
+    @Volatile private var lastPresence: Presence? = null
     private var client: HttpClient = HttpClient {
         install(WebSockets)
     }
@@ -184,7 +185,7 @@ open class DiscordWebSocketImpl(
     }
 
     private suspend fun flushPendingPresence() {
-        val queuedPresence = pendingPresence ?: return
+        val queuedPresence = pendingPresence ?: lastPresence ?: return
         if (isSocketConnectedToAccount()) {
             send(op = PRESENCE_UPDATE, d = queuedPresence)
             if (pendingPresence === queuedPresence) pendingPresence = null
@@ -217,10 +218,12 @@ open class DiscordWebSocketImpl(
         sessionId = null
         resumeGatewayUrl = null
         pendingPresence = null
+        lastPresence = null
     }
 
     override suspend fun sendActivity(presence: Presence) {
-        // Keep only the latest requested activity while the Gateway reconnects.
+        // Keep the latest activity so it can be restored after a Gateway resume.
+        lastPresence = presence
         pendingPresence = presence
         if (isSocketConnectedToAccount()) {
             logger.i("Gateway", "Sending presence update")

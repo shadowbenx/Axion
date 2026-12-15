@@ -77,6 +77,8 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     var showCheckout by remember { mutableStateOf(false) }
     var pendingReference by remember { mutableStateOf(Prefs[Prefs.PAYMENT_PENDING_REFERENCE, ""]) }
     var autoVerifyInProgress by remember { mutableStateOf(false) }
+    var refundReference by remember { mutableStateOf("") }
+    var refundReason by remember { mutableStateOf("") }
 
     fun openCheckout() {
         if (pendingCheckoutUrl.isNotBlank()) showCheckout = true
@@ -271,6 +273,53 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !loading && recoveryInput.isNotBlank()
             ) { Text("Restore ad-free access") }
+
+            Spacer(Modifier.height(8.dp))
+            Text("Request a refund", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Submit a request for manual review. Sending a request does not guarantee approval or automatically issue a refund.")
+            OutlinedTextField(
+                value = refundReference,
+                onValueChange = { refundReference = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Paystack reference (optional)") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = refundReason,
+                onValueChange = { refundReason = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Why are you requesting a refund?") },
+                minLines = 3,
+                maxLines = 5
+            )
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        loading = true
+                        message = ""
+                        try {
+                            val result = AxionPaymentApi.submitRefundRequest(
+                                email.trim(),
+                                refundReference.trim(),
+                                refundReason.trim()
+                            )
+                            if (!result.optBoolean("success")) {
+                                throw IllegalStateException(result.optString("error", "Could not submit refund request."))
+                            }
+                            refundReason = ""
+                            message = "Refund request submitted for manual review. Request ID: ${result.optString("request_id")}"
+                        } catch (error: Exception) {
+                            message = error.message ?: "Could not submit refund request."
+                        } finally {
+                            loading = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !loading && email.contains("@") && email.contains(".") && refundReason.trim().length >= 10
+            ) {
+                Text(if (loading) "Submitting…" else "Submit refund request")
+            }
 
             if (message.isNotBlank()) {
                 Text(message, color = MaterialTheme.colorScheme.primary)

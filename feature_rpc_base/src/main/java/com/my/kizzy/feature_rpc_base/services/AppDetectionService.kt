@@ -46,11 +46,7 @@ class AppDetectionService : Service() {
 
     private var runningPackage = ""
     @Volatile private var selectedPackage = ""
-    private var selectedPackageMissingSince = 0L
     private var lastUsageEventTimestamp = 0L
-    private var lastProcessCheckAt = 0L
-    private var checkedPackage = ""
-    private var selectedProcessIsAlive = false
     private var lastRpcRecoveryAt = 0L
     private var detectionJob: Job? = null
     private var iconUploadJob: Job? = null

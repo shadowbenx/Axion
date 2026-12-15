@@ -123,7 +123,7 @@ fun RecapScreen(onBackPressed: () -> Unit) {
             val r = recap
             when {
                 !hasAccess -> NeedAccessCard(context)
-                r == null -> Text("Loading your week...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                r == null -> Text("Loading your recap...", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -159,7 +159,7 @@ private fun NeedAccessCard(context: Context) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Usage access needed", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(
-                "AXION reads how long you use each app to build your weekly recap. " +
+                "AXION reads how long you use each app to build your recap. " +
                         "Everything stays on your phone.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -262,7 +262,7 @@ private fun RecapContent(r: WeeklyRecap, period: RecapPeriod, onShare: () -> Uni
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Top apps", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(if (period == RecapPeriod.DAILY) "Apps used today" else "Apps used", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             if (r.topApps.isEmpty()) {
                 Text("No usage recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

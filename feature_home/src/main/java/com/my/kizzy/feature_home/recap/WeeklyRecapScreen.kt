@@ -278,7 +278,7 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
 private fun shareRecap(context: Context, recap: WeeklyRecap) {
     val width = 1080
     val rowHeight = 92
-    val height = (560 + recap.topApps.size * rowHeight + 150).coerceAtMost(7000)
+    val height = 900 + recap.topApps.size * rowHeight
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)

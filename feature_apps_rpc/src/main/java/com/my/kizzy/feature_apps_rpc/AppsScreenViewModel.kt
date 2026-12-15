@@ -54,13 +54,23 @@ class AppsScreenViewModel @Inject constructor(
         }
     }
 
+    fun requiresRewardForApp(pkg: String): Boolean =
+        Prefs.getAppActivationCount(pkg) % 2 == 0
+
     fun updateAppEnabled(pkg: String) {
         viewModelScope.launch(Dispatchers.IO) {
+            val isCurrentlyEnabled =
+                _state.value.enabledApps[pkg] ?: Prefs.isAppEnabled(pkg)
+
             Prefs.saveToPrefs(pkg)
+            if (!isCurrentlyEnabled) {
+                Prefs.recordAppActivation(pkg)
+            }
+
             _state.update { currentState ->
                 currentState.copy(
                     enabledApps = currentState.enabledApps.toMutableMap().apply {
-                        this[pkg] = !this[pkg]!!
+                        this[pkg] = !isCurrentlyEnabled
                     },
                 )
             }

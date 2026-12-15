@@ -1,7 +1,9 @@
 package com.my.kizzy.feature_settings
 
-import android.content.Intent
-import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.view.ViewGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,12 +47,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.background
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.my.kizzy.preference.Prefs
 import kotlinx.coroutines.launch
 import java.time.Instant
+
+private const val PAYMENT_RETURN_URL = "https://axion.site.je/payment-return"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,13 +74,12 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     var pendingCheckoutUrl by remember { mutableStateOf(Prefs[Prefs.PAYMENT_CHECKOUT_URL, ""]) }
     var newRecoveryCode by remember { mutableStateOf("") }
     var showRecoveryCode by remember { mutableStateOf(false) }
+    var showCheckout by remember { mutableStateOf(false) }
     var pendingReference by remember { mutableStateOf(Prefs[Prefs.PAYMENT_PENDING_REFERENCE, ""]) }
     var autoVerifyInProgress by remember { mutableStateOf(false) }
 
     fun openCheckout() {
-        if (pendingCheckoutUrl.isNotBlank()) {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pendingCheckoutUrl)))
-        }
+        if (pendingCheckoutUrl.isNotBlank()) showCheckout = true
     }
 
     fun applyEntitlement(plan: String, expiresAt: String?) {
@@ -269,6 +276,72 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 Text(message, color = MaterialTheme.colorScheme.primary)
             }
             Text("Yearly access renews manually. Your recovery code is stored in AXION's encrypted on-device preferences and should also be saved somewhere safe.")
+        }
+    }
+
+    if (showCheckout) {
+        Dialog(
+            onDismissRequest = { showCheckout = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Secure Paystack checkout",
+                        modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    TextButton(onClick = { showCheckout = false }) {
+                        Text("Close")
+                    }
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { viewContext ->
+                        WebView(viewContext).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.loadsImagesAutomatically = true
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView,
+                                    request: WebResourceRequest
+                                ): Boolean {
+                                    val destination = request.url.toString()
+                                    if (destination.startsWith(PAYMENT_RETURN_URL)) {
+                                        showCheckout = false
+                                        scope.launch { verifyPendingPayment() }
+                                        return true
+                                    }
+                                    // Keep secure checkout and HTTPS authentication
+                                    // redirects inside AXION instead of opening Chrome.
+                                    return !request.url.scheme.equals("https", ignoreCase = true)
+                                }
+                            }
+                            loadUrl(pendingCheckoutUrl)
+                        }
+                    },
+                    update = { webView ->
+                        if (webView.url.isNullOrBlank() && pendingCheckoutUrl.isNotBlank()) {
+                            webView.loadUrl(pendingCheckoutUrl)
+                        }
+                    }
+                )
+            }
         }
     }
 

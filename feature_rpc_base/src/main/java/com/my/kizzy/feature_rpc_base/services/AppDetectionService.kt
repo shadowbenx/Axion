@@ -1,6 +1,5 @@
 package com.my.kizzy.feature_rpc_base.services
 
-import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -117,47 +116,25 @@ class AppDetectionService : Service() {
                 val now = System.currentTimeMillis()
                 try {
                     collectForegroundEvents(now)
-                    val enabledPackages = getEnabledPackages()
+                    val enabledPackages = getEnabledPackages().toSet()
 
                     if (selectedPackage.isNotEmpty() && selectedPackage !in enabledPackages) {
                         selectedPackage = ""
-                        selectedPackageMissingSince = 0L
-                        checkedPackage = ""
-                        runningPackage = ""
-                        lastRpcRecoveryAt = 0L
-                        handleDisabledPackage()
                     }
 
                     if (selectedPackage.isNotEmpty()) {
-                        if (selectedPackage != checkedPackage || now - lastProcessCheckAt >= 1_000L) {
-                            selectedProcessIsAlive = isPackageProcessRunning(selectedPackage)
-                            checkedPackage = selectedPackage
-                            lastProcessCheckAt = now
+                        if (selectedPackage != runningPackage) {
+                            handleEnabledPackage(selectedPackage, getRpcButtons())
+                            runningPackage = selectedPackage
+                            lastRpcRecoveryAt = now
+                        } else if (!kizzyRPC.isRpcRunning() && now - lastRpcRecoveryAt >= 5_000L) {
+                            handleEnabledPackage(selectedPackage, getRpcButtons())
+                            lastRpcRecoveryAt = now
                         }
-
-                        if (selectedProcessIsAlive) {
-                            selectedPackageMissingSince = 0L
-                            if (selectedPackage != runningPackage) {
-                                handleEnabledPackage(selectedPackage, getRpcButtons())
-                                runningPackage = selectedPackage
-                                lastRpcRecoveryAt = now
-                            } else if (!kizzyRPC.isRpcRunning() && now - lastRpcRecoveryAt >= 5_000L) {
-                                handleEnabledPackage(selectedPackage, getRpcButtons())
-                                lastRpcRecoveryAt = now
-                            }
-                        } else {
-                            if (selectedPackageMissingSince == 0L) {
-                                selectedPackageMissingSince = now
-                            } else if (now - selectedPackageMissingSince >= 3_000L) {
-                                selectedPackage = ""
-                                selectedPackageMissingSince = 0L
-                                checkedPackage = ""
-                                selectedProcessIsAlive = false
-                                runningPackage = ""
-                                lastRpcRecoveryAt = 0L
-                                handleDisabledPackage()
-                            }
-                        }
+                    } else if (runningPackage.isNotEmpty()) {
+                        runningPackage = ""
+                        lastRpcRecoveryAt = 0L
+                        handleDisabledPackage()
                     }
                 } catch (exception: Exception) {
                     Log.e("AXION-AppDetection", "Detection cycle failed", exception)
@@ -167,42 +144,61 @@ class AppDetectionService : Service() {
         }
     }
 
+    /**
+     * Foreground detection is driven exclusively by UsageEvents. Checking
+     * runningAppProcesses is unreliable on modern Android because apps cannot
+     * consistently inspect other applications' processes.
+     *
+     * Events are consumed in timestamp order and only the final foreground
+     * package in the batch is applied, avoiding a false stop/start during app
+     * transitions where one activity pauses just before another resumes.
+     */
     private fun collectForegroundEvents(now: Long) {
         val usageStatsManager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
         val events = usageStatsManager.queryEvents(lastUsageEventTimestamp, now)
         val event = UsageEvents.Event()
-        val enabledPackages = getEnabledPackages()
+        val enabledPackages = getEnabledPackages().toSet()
+        var foregroundPackage = selectedPackage
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            val isForegroundEvent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val packageName = event.packageName.orEmpty()
+            val isForeground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
             } else {
                 event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
             }
+            val isBackground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                event.eventType == UsageEvents.Event.ACTIVITY_PAUSED ||
+                    event.eventType == UsageEvents.Event.ACTIVITY_STOPPED
+            } else {
+                event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND
+            }
 
-            if (isForegroundEvent) {
-                val packageName = event.packageName ?: continue
-                if (packageName !in EXCLUDED_APPS && packageName in enabledPackages) {
-                    selectedPackage = packageName
-                    selectedPackageMissingSince = 0L
-                    selectedProcessIsAlive = false
-                    checkedPackage = ""
+            when {
+                event.eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE ||
+                    event.eventType == UsageEvents.Event.KEYGUARD_SHOWN -> {
+                    foregroundPackage = ""
+                }
+                isForeground -> {
+                    foregroundPackage = if (
+                        packageName.isNotBlank() &&
+                        packageName !in EXCLUDED_APPS &&
+                        packageName in enabledPackages
+                    ) packageName else ""
+                }
+                isBackground && packageName == foregroundPackage -> {
+                    foregroundPackage = ""
                 }
             }
         }
+
+        selectedPackage = foregroundPackage
         lastUsageEventTimestamp = now
     }
 
-    private fun isPackageProcessRunning(packageName: String): Boolean {
-        val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-        return activityManager.runningAppProcesses?.any { process ->
-            process.processName == packageName || process.pkgList?.contains(packageName) == true
-        } == true
-    }
-
     private fun getEnabledPackages(): List<String> {
-        return Json.decodeFromString(Prefs[Prefs.ENABLED_APPS, "[]"])
+        return try { Json.decodeFromString(Prefs[Prefs.ENABLED_APPS, "[]"]) } catch (_: Exception) { emptyList() }
     }
 
     private fun getRpcButtons(): RpcButtons {
@@ -321,6 +317,6 @@ class AppDetectionService : Service() {
     }
 
     companion object {
-        val EXCLUDED_APPS = listOf("com.my.kizzy", "com.discord")
+        val EXCLUDED_APPS = listOf("com.axionapp.mobile", "com.my.kizzy", "com.discord")
     }
 }

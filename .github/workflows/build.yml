@@ -16,6 +16,7 @@ on:
       - master
       - unity-ads-latency-fix
       - axion-hybrid-com-axionapp-mobile
+      - rebuild/hybrid-detection-v1
 
 permissions:
   contents: write

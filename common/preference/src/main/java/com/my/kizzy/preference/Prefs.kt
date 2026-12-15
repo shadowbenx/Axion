@@ -68,6 +68,18 @@ object Prefs {
     }
 
     /**
+     * Each package has its own rewarded-activation cadence. The first, third,
+     * fifth, etc. successful enable actions require a completed rewarded ad.
+     */
+    fun getAppActivationCount(pkg: String): Int =
+        get("app_activation_count_$pkg", 0)
+
+    fun recordAppActivation(pkg: String) {
+        val key = "app_activation_count_$pkg"
+        set(key, get(key, 0) + 1)
+    }
+
+    /**
      * Checks if the given app is enabled in the preferences for media rpc. This is used to filter
      * the media RPC based on the enabled media apps.
      *

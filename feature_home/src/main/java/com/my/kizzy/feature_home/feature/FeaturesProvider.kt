@@ -156,7 +156,7 @@ fun homeFeaturesProvider(
             featureDocsLink = ToolTipContent.EXPERIMENTAL_RPC_DOCS_LINK
         ),
         HomeFeature(
-            title = stringResource(id = R.string.main_weeklyRecap),
+            title = "Recap",
             icon = R.drawable.ic_recap,
             route = Routes.WEEKLY_RECAP,
             onClick = { navigateTo(it) },

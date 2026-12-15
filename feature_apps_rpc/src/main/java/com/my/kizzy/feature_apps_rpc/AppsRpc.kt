@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AppsOutage
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,7 +69,6 @@ import com.my.kizzy.ui.components.preference.PreferencesHint
 fun AppsRPC(
     state: AppsState,
     updateAppEnabled: (String) -> Unit,
-    requiresRewardForApp: (String) -> Boolean,
     onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit,
     onBackPressed: () -> Unit,
     hasUsageAccess: Boolean,
@@ -79,6 +80,7 @@ fun AppsRPC(
     var serviceEnabled by remember { mutableStateOf(AppUtils.appDetectionRunning()) }
     var searchText by remember { mutableStateOf("") }
     var isSearchBarVisible by remember { mutableStateOf(false) }
+    var showEnableConfirmation by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier
@@ -153,21 +155,11 @@ fun AppsRPC(
                             isChecked = serviceEnabled,
                             enabled = hasUsageAccess
                         ) {
-                            serviceEnabled = !serviceEnabled
-                            when (serviceEnabled) {
-                                true -> {
-                                    ctx.stopService(Intent(ctx, MediaRpcService::class.java))
-                                    ctx.stopService(Intent(ctx, CustomRpcService::class.java))
-                                    ctx.stopService(Intent(ctx, ExperimentalRpc::class.java))
-                                    ctx.startService(Intent(ctx, AppDetectionService::class.java))
-                                }
-
-                                false -> ctx.stopService(
-                                    Intent(
-                                        ctx,
-                                        AppDetectionService::class.java
-                                    )
-                                )
+                            if (serviceEnabled) {
+                                serviceEnabled = false
+                                ctx.stopService(Intent(ctx, AppDetectionService::class.java))
+                            } else {
+                                showEnableConfirmation = true
                             }
                         }
                     }
@@ -184,15 +176,7 @@ fun AppsRPC(
                                 name = state.apps[i].name,
                                 pkg = state.apps[i].pkg,
                                 isChecked = state.enabledApps[state.apps[i].pkg] ?: false,
-                                onClick = {
-                                    val pkg = state.apps[i].pkg
-                                    val isEnabled = state.enabledApps[pkg] ?: false
-                                    if (isEnabled || !requiresRewardForApp(pkg)) {
-                                        updateAppEnabled(pkg)
-                                    } else {
-                                        onRewardedEnable { updateAppEnabled(pkg) }
-                                    }
-                                }
+                                onClick = { updateAppEnabled(state.apps[i].pkg) }
                             )
                         } else {
                             Spacer(modifier = Modifier.height(0.dp))
@@ -201,5 +185,28 @@ fun AppsRPC(
                 }
             }
         }
+    }
+ 
+    if (showEnableConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showEnableConfirmation = false },
+            title = { Text("Watch an ad to enable App Detection?") },
+            text = { Text("App Detection will turn on only after the rewarded ad grants its reward. Turning it off and selecting individual apps are always free.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showEnableConfirmation = false
+                    onRewardedEnable {
+                        serviceEnabled = true
+                        ctx.stopService(Intent(ctx, MediaRpcService::class.java))
+                        ctx.stopService(Intent(ctx, CustomRpcService::class.java))
+                        ctx.stopService(Intent(ctx, ExperimentalRpc::class.java))
+                        ctx.startService(Intent(ctx, AppDetectionService::class.java))
+                    }
+                }) { Text("Watch ad") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEnableConfirmation = false }) { Text("Not now") }
+            }
+        )
     }
 }

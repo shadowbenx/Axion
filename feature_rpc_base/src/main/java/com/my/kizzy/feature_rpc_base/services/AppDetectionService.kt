@@ -1,6 +1,8 @@
 package com.my.kizzy.feature_rpc_base.services
 
 import android.app.Notification
+import android.app.AppOpsManager
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -10,6 +12,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.Process
 import android.util.Log
 import com.blankj.utilcode.util.AppUtils
 import com.my.kizzy.data.rpc.CommonRpc
@@ -48,6 +52,7 @@ class AppDetectionService : Service() {
     @Volatile private var selectedPackage = ""
     private var lastUsageEventTimestamp = 0L
     private var lastRpcRecoveryAt = 0L
+    @Volatile private var suppressStatsFallback = false
     private var detectionJob: Job? = null
     private var iconUploadJob: Job? = null
     private var notificationIconJob: Job? = null
@@ -106,13 +111,29 @@ class AppDetectionService : Service() {
             )
         }
 
+        if (!hasUsageAccess()) {
+            Log.e("AXION-AppDetection", "Usage Access permission is not granted; stopping detection.")
+            stopSelf()
+            return
+        }
+
         lastUsageEventTimestamp = System.currentTimeMillis() - 15_000L
+        suppressStatsFallback = false
         detectionJob = scope.launch {
             while (isActive) {
                 val now = System.currentTimeMillis()
                 try {
                     collectForegroundEvents(now)
                     val enabledPackages = getEnabledPackages().toSet()
+
+                    // UsageEvents is the primary signal. UsageStats is only a
+                    // recovery path when no explicit launcher/lock/app-switch
+                    // event has told us that there is no selected foreground app.
+                    if (selectedPackage.isEmpty() && !suppressStatsFallback) {
+                        findRecentForegroundPackage(now, enabledPackages)?.let {
+                            selectedPackage = it
+                        }
+                    }
 
                     if (selectedPackage.isNotEmpty() && selectedPackage !in enabledPackages) {
                         selectedPackage = ""
@@ -175,13 +196,16 @@ class AppDetectionService : Service() {
                 event.eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE ||
                     event.eventType == UsageEvents.Event.KEYGUARD_SHOWN -> {
                     foregroundPackage = ""
+                    suppressStatsFallback = true
                 }
                 isForeground -> {
-                    foregroundPackage = if (
-                        packageName.isNotBlank() &&
+                    val enabledForeground = packageName.isNotBlank() &&
                         packageName !in EXCLUDED_APPS &&
                         packageName in enabledPackages
-                    ) packageName else ""
+                    foregroundPackage = if (enabledForeground) packageName else ""
+                    // Explicit launcher or unrelated-app events must win over
+                    // stale last-used timestamps from UsageStats.
+                    suppressStatsFallback = !enabledForeground
                 }
                 isBackground && packageName == foregroundPackage -> {
                     foregroundPackage = ""
@@ -191,6 +215,50 @@ class AppDetectionService : Service() {
 
         selectedPackage = foregroundPackage
         lastUsageEventTimestamp = now
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hasUsageAccess(): Boolean {
+        return try {
+            val appOps = getSystemService(APP_OPS_SERVICE) as AppOpsManager
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                packageName
+            ) == AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Secondary foreground estimate for startup/recovery when UsageEvents
+     * has not supplied an explicit launcher, lock-screen, or app-switch event.
+     */
+    private fun findRecentForegroundPackage(
+        now: Long,
+        enabledPackages: Set<String>
+    ): String? {
+        return try {
+            val power = getSystemService(POWER_SERVICE) as PowerManager
+            val keyguard = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
+            if (!power.isInteractive || keyguard.isKeyguardLocked) return null
+
+            val manager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
+            manager.queryUsageStats(
+                UsageStatsManager.INTERVAL_BEST,
+                now - STATS_FALLBACK_WINDOW_MS,
+                now
+            ).asSequence()
+                .filter { it.packageName in enabledPackages }
+                .filter { it.packageName !in EXCLUDED_APPS }
+                .filter { it.lastTimeUsed in (now - STATS_FALLBACK_WINDOW_MS)..now }
+                .maxByOrNull { it.lastTimeUsed }
+                ?.packageName
+        } catch (exception: Exception) {
+            Log.w("AXION-AppDetection", "UsageStats fallback failed", exception)
+            null
+        }
     }
 
     private fun getEnabledPackages(): List<String> {
@@ -313,6 +381,7 @@ class AppDetectionService : Service() {
     }
 
     companion object {
+        private const val STATS_FALLBACK_WINDOW_MS = 6_000L
         val EXCLUDED_APPS = listOf("com.axionapp.mobile", "com.my.kizzy", "com.discord")
     }
 }

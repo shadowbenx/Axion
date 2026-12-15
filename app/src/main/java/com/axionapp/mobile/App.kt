@@ -18,6 +18,6 @@ class App: Application() {
         PreferenceConfig.apply(this)
         LoggerProvider.init()
         AppUtils.init(this)
-        UnityAdsController.initialize(this)
+        AdMobController.initialize(this)
     }
 }

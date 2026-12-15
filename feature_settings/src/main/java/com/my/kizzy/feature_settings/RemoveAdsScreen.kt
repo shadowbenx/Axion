@@ -1,0 +1,307 @@
+package com.my.kizzy.feature_settings
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import com.my.kizzy.preference.Prefs
+import kotlinx.coroutines.launch
+import java.time.Instant
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RemoveAdsScreen(onBackPressed: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    var email by remember { mutableStateOf(Prefs[Prefs.PAYMENT_EMAIL, ""]) }
+    var selectedPlan by remember { mutableStateOf("yearly") }
+    var recoveryInput by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var pendingCheckoutUrl by remember { mutableStateOf(Prefs[Prefs.PAYMENT_CHECKOUT_URL, ""]) }
+    var newRecoveryCode by remember { mutableStateOf("") }
+    var showRecoveryCode by remember { mutableStateOf(false) }
+    var pendingReference by remember { mutableStateOf(Prefs[Prefs.PAYMENT_PENDING_REFERENCE, ""]) }
+    var autoVerifyInProgress by remember { mutableStateOf(false) }
+
+    fun openCheckout() {
+        if (pendingCheckoutUrl.isNotBlank()) {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pendingCheckoutUrl)))
+        }
+    }
+
+    fun applyEntitlement(plan: String, expiresAt: String?) {
+        val expiry = try {
+            expiresAt?.let { Instant.parse(it).toEpochMilli() } ?: 0L
+        } catch (_: Exception) { 0L }
+        Prefs[Prefs.AD_FREE_LIFETIME] = plan == "lifetime"
+        Prefs[Prefs.AD_FREE_UNTIL] = if (plan == "yearly") expiry else 0L
+        Prefs.remove(Prefs.PAYMENT_PENDING_REFERENCE)
+        Prefs.remove(Prefs.PAYMENT_CHECKOUT_URL)
+        pendingReference = ""
+        pendingCheckoutUrl = ""
+        message = if (plan == "lifetime") {
+            "Lifetime ad-free access is active on this device."
+        } else {
+            "Yearly ad-free access is active. You can renew manually before it expires."
+        }
+    }
+
+    suspend fun verifyPendingPayment() {
+        val reference = Prefs[Prefs.PAYMENT_PENDING_REFERENCE, ""]
+        val recovery = Prefs[Prefs.PAYMENT_RECOVERY_CODE, ""]
+        if (reference.isBlank() || recovery.isBlank() || loading) return
+        loading = true
+        try {
+            val verified = AxionPaymentApi.verify(reference)
+            if (verified.optBoolean("success")) {
+                val restored = AxionPaymentApi.restore(recovery)
+                if (restored.optBoolean("success")) {
+                    applyEntitlement(
+                        restored.optString("plan", "yearly"),
+                        restored.optString("expires_at").takeIf { it.isNotBlank() && it != "null" }
+                    )
+                } else {
+                    message = "Payment was verified, but the entitlement could not be loaded yet. Tap verify again."
+                }
+            } else {
+                message = "Payment is not confirmed yet. If you were charged, try verification again."
+            }
+        } catch (error: Exception) {
+            message = error.message ?: "Could not verify payment. Please try again."
+        } finally {
+            loading = false
+        }
+    }
+
+    val owner = context as? LifecycleOwner
+    DisposableEffect(owner, pendingReference) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && pendingReference.isNotBlank() && !autoVerifyInProgress) {
+                autoVerifyInProgress = true
+                scope.launch {
+                    verifyPendingPayment()
+                    autoVerifyInProgress = false
+                }
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Remove Ads", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBackPressed) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Verified, contentDescription = null)
+                        Text(" Ad-free AXION", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text("Choose a one-time lifetime purchase or a yearly pass. Payments are processed securely by Paystack.")
+                    Text("No AXION account, password, identity document, or Discord data is required.")
+                    if (Prefs.isAdFree()) {
+                        Text("Ad-free access is currently active on this device.", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            Text("Choose your plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Card {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = selectedPlan == "yearly", onClick = { selectedPlan = "yearly" })
+                    Column(Modifier.weight(1f)) {
+                        Text("Yearly", fontWeight = FontWeight.SemiBold)
+                        Text("Manual renewal • 12 months")
+                    }
+                    Text("₦2,500", fontWeight = FontWeight.Bold)
+                }
+            }
+            Card {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = selectedPlan == "lifetime", onClick = { selectedPlan = "lifetime" })
+                    Column(Modifier.weight(1f)) {
+                        Text("Lifetime", fontWeight = FontWeight.SemiBold)
+                        Text("One payment • no renewal")
+                    }
+                    Text("₦3,000", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it; Prefs[Prefs.PAYMENT_EMAIL] = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Email for Paystack receipt") },
+                singleLine = true
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        loading = true
+                        message = ""
+                        try {
+                            val result = AxionPaymentApi.initialize(email.trim(), selectedPlan)
+                            pendingCheckoutUrl = result.optString("authorization_url")
+                            pendingReference = result.optString("reference")
+                            newRecoveryCode = result.optString("recovery_code")
+                            if (pendingCheckoutUrl.isBlank() || pendingReference.isBlank() || newRecoveryCode.isBlank()) {
+                                throw IllegalStateException("The payment service returned incomplete checkout details.")
+                            }
+                            Prefs[Prefs.PAYMENT_PENDING_REFERENCE] = pendingReference
+                            Prefs[Prefs.PAYMENT_CHECKOUT_URL] = pendingCheckoutUrl
+                            Prefs[Prefs.PAYMENT_RECOVERY_CODE] = newRecoveryCode
+                            Prefs[Prefs.PAYMENT_EMAIL] = email.trim()
+                            showRecoveryCode = true
+                        } catch (error: Exception) {
+                            message = error.message ?: "Could not start payment."
+                        } finally {
+                            loading = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !loading && email.contains("@") && email.contains(".")
+            ) {
+                Text(if (loading) "Please wait…" else "Continue to Paystack")
+            }
+
+            if (pendingCheckoutUrl.isNotBlank() && pendingReference.isNotBlank()) {
+                OutlinedButton(onClick = ::openCheckout, modifier = Modifier.fillMaxWidth()) {
+                    Text("Open pending Paystack checkout")
+                }
+                OutlinedButton(onClick = { scope.launch { verifyPendingPayment() } }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                    Text(if (loading) "Verifying…" else "I've paid — verify purchase")
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Text("Restore a purchase", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Enter the recovery code saved when you purchased. Keep it private; anyone with the code may be able to restore that purchase.")
+            OutlinedTextField(
+                value = recoveryInput,
+                onValueChange = { recoveryInput = it.uppercase() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Recovery code") },
+                singleLine = true
+            )
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        loading = true
+                        message = ""
+                        try {
+                            val restored = AxionPaymentApi.restore(recoveryInput.trim())
+                            if (!restored.optBoolean("success")) throw IllegalStateException(restored.optString("error", "Purchase not found."))
+                            val plan = restored.optString("plan", "yearly")
+                            Prefs[Prefs.PAYMENT_RECOVERY_CODE] = recoveryInput.trim()
+                            applyEntitlement(plan, restored.optString("expires_at").takeIf { it.isNotBlank() && it != "null" })
+                        } catch (error: Exception) {
+                            message = error.message ?: "Could not restore purchase."
+                        } finally {
+                            loading = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !loading && recoveryInput.isNotBlank()
+            ) { Text("Restore ad-free access") }
+
+            if (message.isNotBlank()) {
+                Text(message, color = MaterialTheme.colorScheme.primary)
+            }
+            Text("Yearly access renews manually. Your recovery code is stored in AXION's encrypted on-device preferences and should also be saved somewhere safe.")
+        }
+    }
+
+    if (showRecoveryCode) {
+        AlertDialog(
+            onDismissRequest = { showRecoveryCode = false },
+            title = { Text("Save your recovery code") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Keep this code safe. It is needed to restore your purchase if you change phones or reinstall AXION.")
+                    Text(newRecoveryCode, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("AXION also stores it in its encrypted local preferences.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(newRecoveryCode))
+                    showRecoveryCode = false
+                    openCheckout()
+                }) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = null)
+                    Text(" Copy code & continue")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(newRecoveryCode))
+                    showRecoveryCode = false
+                    openCheckout()
+                }) {
+                    Text("Copy code & open checkout")
+                }
+            }
+        )
+    }
+}

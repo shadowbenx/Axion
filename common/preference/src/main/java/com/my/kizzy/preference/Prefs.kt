@@ -133,6 +133,16 @@ object Prefs {
         }
     }
 
+    const val AD_FREE_LIFETIME = "ad_free_lifetime"
+    const val AD_FREE_UNTIL = "ad_free_until"
+    const val PAYMENT_EMAIL = "payment_email"
+    const val PAYMENT_PENDING_REFERENCE = "payment_pending_reference"
+    const val PAYMENT_RECOVERY_CODE = "payment_recovery_code"
+
+    fun isAdFree(): Boolean {
+        return get(AD_FREE_LIFETIME, false) || get(AD_FREE_UNTIL, 0L) > System.currentTimeMillis()
+    }
+
     //User Preferences
     const val USER_DATA = "user" //Json Data Referencing User_Data class
     const val TOKEN = "token"

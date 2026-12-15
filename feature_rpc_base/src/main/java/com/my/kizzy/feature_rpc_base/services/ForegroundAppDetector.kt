@@ -31,6 +31,7 @@ internal class ForegroundAppDetector(
     private var queryFrom = 0L
     private var foregroundPackage = ""
     private var explicitlyIdle = false
+    private var pendingBackgroundAt = 0L
     private var lastStatsReconciliation = 0L
 
     /** Start with a one-time history replay so a service started mid-session can recover. */
@@ -38,6 +39,7 @@ internal class ForegroundAppDetector(
         queryFrom = now - STARTUP_HISTORY_MS
         foregroundPackage = ""
         explicitlyIdle = false
+        pendingBackgroundAt = 0L
         lastStatsReconciliation = 0L
     }
 
@@ -59,9 +61,21 @@ internal class ForegroundAppDetector(
 
         readUsageEvents(enabledPackages, now)
 
+        // A pause can be an ordinary activity-to-activity transition inside the
+        // same app. Give the matching resume event a short window to arrive.
+        if (
+            pendingBackgroundAt > 0L &&
+            now - pendingBackgroundAt >= ACTIVITY_TRANSITION_GRACE_MS
+        ) {
+            foregroundPackage = ""
+            explicitlyIdle = true
+            pendingBackgroundAt = 0L
+        }
+
         if (foregroundPackage.isNotEmpty() && foregroundPackage !in enabledPackages) {
             foregroundPackage = ""
             explicitlyIdle = true
+            pendingBackgroundAt = 0L
         }
 
         // UsageStats is deliberately a recovery signal, not the primary detector.
@@ -104,20 +118,21 @@ internal class ForegroundAppDetector(
 
                         foregroundPackage = if (isTrackable) packageName else ""
                         explicitlyIdle = !isTrackable
+                        pendingBackgroundAt = 0L
                     }
 
                     isBackgroundEvent(eventType) &&
                         packageName.isNotBlank() &&
                         packageName == foregroundPackage -> {
-                        foregroundPackage = ""
-                        explicitlyIdle = true
+                        pendingBackgroundAt = event.timeStamp.takeIf { it > 0L } ?: now
                     }
                 }
             }
-        } catch (error: Exception) {
-            Log.w(TAG, "Unable to read Android foreground usage events", error)
-        } finally {
             queryFrom = now
+        } catch (error: Exception) {
+            // Keep the old query cursor so a temporary UsageEvents failure does
+            // not silently discard events that arrive during the failed poll.
+            Log.w(TAG, "Unable to read Android foreground usage events", error)
         }
     }
 
@@ -169,5 +184,6 @@ internal class ForegroundAppDetector(
         const val STARTUP_HISTORY_MS = 24 * 60 * 60 * 1_000L
         const val STATS_FALLBACK_WINDOW_MS = 8_000L
         const val STATS_RECONCILIATION_INTERVAL_MS = 1_500L
+        const val ACTIVITY_TRANSITION_GRACE_MS = 700L
     }
 }

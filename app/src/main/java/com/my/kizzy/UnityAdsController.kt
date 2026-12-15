@@ -16,6 +16,7 @@ import com.unity3d.ads.UnityAds
 import com.unity3d.ads.UnityAdsLoadOptions
 import com.unity3d.ads.UnityAdsShowOptions
 import com.unity3d.services.banners.UnityBannerSize
+import com.my.kizzy.preference.Prefs
 
 /**
  * Unity Ads integration for AXION using the stable 4.18 Android API.
@@ -95,6 +96,7 @@ internal object UnityAdsController {
     }
 
     fun loadBanner(activity: Activity, onLoaded: (View?) -> Unit) {
+        if (Prefs.isAdFree()) { onLoaded(null); return }
         val existing = synchronized(this) { bannerView }
         if (existing != null) {
             mainHandler.post { onLoaded(existing) }
@@ -168,6 +170,7 @@ internal object UnityAdsController {
     }
 
     fun preloadInterstitial() {
+        if (Prefs.isAdFree()) return
         if (!initialized) {
             appContext?.let { initialize(it) }
             return
@@ -204,6 +207,7 @@ internal object UnityAdsController {
     }
 
     fun showInterstitial(activity: Activity, onFinished: () -> Unit) {
+        if (Prefs.isAdFree()) { onFinished(); return }
         val now = SystemClock.elapsedRealtime()
         val shouldShow = synchronized(this) {
             if (now - lastInterstitialShownAt < INTERSTITIAL_COOLDOWN_MS || !interstitialLoaded) {
@@ -258,6 +262,7 @@ internal object UnityAdsController {
     }
 
     fun preloadRewarded() {
+        if (Prefs.isAdFree()) return
         if (!initialized) {
             appContext?.let { initialize(it) }
             return
@@ -308,6 +313,7 @@ internal object UnityAdsController {
         onRewardEarned: () -> Unit,
         onUnavailable: () -> Unit
     ) {
+        if (Prefs.isAdFree()) { onRewardEarned(); return }
         val ready = synchronized(this) {
             if (rewardedLoaded) {
                 rewardedLoaded = false

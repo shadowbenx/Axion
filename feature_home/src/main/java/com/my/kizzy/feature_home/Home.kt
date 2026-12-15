@@ -94,6 +94,7 @@ fun Home(
     navigateToAbout: () -> Unit,
     navigateToRpcSettings: () -> Unit,
     navigateToLogsScreen: () -> Unit,
+    navigateToRemoveAds: () -> Unit,
     onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { onRewardEarned -> onRewardEarned() },
 ) {
     val ctx = LocalContext.current
@@ -141,7 +142,8 @@ fun Home(
                     navigateToLanguages = navigateToLanguages,
                     navigateToAbout = navigateToAbout,
                     navigateToRpcSettings = navigateToRpcSettings,
-                    navigateToLogsScreen = navigateToLogsScreen
+                    navigateToLogsScreen = navigateToLogsScreen,
+                    navigateToRemoveAds = navigateToRemoveAds
                 )
             }
         }) {
@@ -337,6 +339,7 @@ fun HomeScreenPreview() {
         navigateToAbout = { },
         navigateToRpcSettings = { },
         navigateToLogsScreen = { },
+        navigateToRemoveAds = { },
         onRewardedEnable = { onRewardEarned -> onRewardEarned() }
     )
 }

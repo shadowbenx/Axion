@@ -40,8 +40,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
@@ -127,11 +125,9 @@ fun ExperimentalRpcAppsScreen(
     onBackPressed: () -> Unit,
     state: UiState,
     onEvent: (UiEvent) -> Unit,
-    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit,
 ) {
     var searchText by remember { mutableStateOf("") }
     var isSearchBarVisible by remember { mutableStateOf(false) }
-    var pendingRewardApp by remember { mutableStateOf<String?>(null) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -246,10 +242,7 @@ fun ExperimentalRpcAppsScreen(
                                 KSwitch(
                                     checked = isChecked,
                                     enable = true,
-                                    onClick = {
-                                        if (isChecked) onEvent(UiEvent.ToggleAppEnabled(app.pkg))
-                                        else pendingRewardApp = app.pkg
-                                    }
+                                    onClick = { onEvent(UiEvent.ToggleAppEnabled(app.pkg)) }
                                 )
                             }
 
@@ -337,21 +330,5 @@ fun ExperimentalRpcAppsScreen(
         }
     }
 
-    pendingRewardApp?.let { pkg ->
-        AlertDialog(
-            onDismissRequest = { pendingRewardApp = null },
-            title = { Text("Watch an ad to enable this app?") },
-            text = { Text("This app's Experimental RPC activity will turn on only after the rewarded ad grants its reward. Turning it off is always free.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingRewardApp = null
-                    onRewardedEnable { onEvent(UiEvent.ToggleAppEnabled(pkg)) }
-                }) { Text("Watch ad") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingRewardApp = null }) { Text("Not now") }
-            }
-        )
-    }
 }
 

@@ -48,6 +48,7 @@ class AppDetectionService : Service() {
     private var runningPackage = ""
     @Volatile private var selectedPackage = ""
     private var lastFullReconciliationAt = 0L
+    private var lastFallbackCheckAt = 0L
     private var lastRpcRecoveryAt = 0L
     private var detectionJob: Job? = null
     private var presenceJob: Job? = null
@@ -116,7 +117,10 @@ class AppDetectionService : Service() {
         detectionJob = scope.launch {
             try {
                 val startupNow = System.currentTimeMillis()
-                collectForegroundEvents(startupNow, 24 * 60 * 60 * 1_000L)
+                val primaryFound = collectForegroundEvents(startupNow, 24 * 60 * 60 * 1_000L)
+                if (!primaryFound) {
+                    collectForegroundStats(startupNow)
+                }
                 lastFullReconciliationAt = startupNow
             } catch (exception: CancellationException) {
                 throw exception
@@ -130,8 +134,27 @@ class AppDetectionService : Service() {
                     // Normal pass reads recent UsageEvents with an overlap. Every five
                     // seconds, a wider replay reconciles events delayed by Android/OEM limits.
                     val recoveryPass = now - lastFullReconciliationAt >= 5_000L
-                    collectForegroundEvents(now, if (recoveryPass) 30_000L else 2_000L)
+                    val primaryFound = collectForegroundEvents(
+                        now,
+                        if (recoveryPass) 30_000L else 2_000L
+                    )
                     if (recoveryPass) lastFullReconciliationAt = now
+
+                    // UsageEvents is the fast primary detector. If its recent event
+                    // window has no foreground event, periodically reconcile using the
+                    // independent UsageStats snapshot API instead of waiting for a new event.
+                    if (!primaryFound && now - lastFallbackCheckAt >= 1_500L) {
+                        lastFallbackCheckAt = now
+                        try {
+                            collectForegroundStats(now)
+                        } catch (fallbackError: Exception) {
+                            Log.w(
+                                "AXION-AppDetection",
+                                "UsageStats fallback failed",
+                                fallbackError
+                            )
+                        }
+                    }
 
                     val enabledPackages = getEnabledPackages()
                     if (selectedPackage.isNotEmpty() && selectedPackage !in enabledPackages) {
@@ -199,7 +222,7 @@ class AppDetectionService : Service() {
         }
     }
 
-    private fun collectForegroundEvents(now: Long, lookbackMillis: Long) {
+    private fun collectForegroundEvents(now: Long, lookbackMillis: Long): Boolean {
         val usageStatsManager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
 
         // Always honor the requested lookback. In particular, the 30-second recovery
@@ -214,6 +237,7 @@ class AppDetectionService : Service() {
         // therefore leaves selectedPackage set to the most recent foreground app in
         // that window, including during startup and recovery scans.
         var latestEventTimestamp = Long.MIN_VALUE
+        var foundForegroundEvent = false
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
@@ -228,6 +252,7 @@ class AppDetectionService : Service() {
             val eventTimestamp = event.timeStamp
             if (eventTimestamp < latestEventTimestamp) continue
             latestEventTimestamp = eventTimestamp
+            foundForegroundEvent = true
 
             // Re-evaluate every event in the window, including events seen on an
             // earlier poll. This is intentional: a wider recovery pass must be able
@@ -237,6 +262,44 @@ class AppDetectionService : Service() {
                 packageName !in EXCLUDED_APPS && packageName in enabledPackages
             ) packageName else ""
         }
+        return foundForegroundEvent
+    }
+
+    /**
+     * Secondary foreground detector based on UsageStats snapshots.
+     *
+     * This uses the same Usage Access permission as UsageEvents, but a separate Android
+     * query API. It is a fallback for devices/ROMs that intermittently omit or delay
+     * UsageEvents. It does not require Accessibility access or notification contents.
+     */
+    private fun collectForegroundStats(now: Long): Boolean {
+        val usageStatsManager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
+        val usageStats = usageStatsManager.queryUsageStats(
+            UsageStatsManager.INTERVAL_DAILY,
+            (now - 60_000L).coerceAtLeast(0L),
+            now
+        ) ?: return false
+
+        val latestUsage = usageStats.maxByOrNull { it.lastTimeUsed } ?: return false
+        if (latestUsage.lastTimeUsed <= 0L || latestUsage.packageName.isNullOrBlank()) {
+            return false
+        }
+
+        val packageName = latestUsage.packageName
+        val enabledPackages = getEnabledPackages()
+        val detectedPackage = packageName.takeIf {
+            it !in EXCLUDED_APPS && it in enabledPackages
+        } ?: ""
+
+        if (detectedPackage != selectedPackage) {
+            Log.d(
+                "AXION-AppDetection",
+                "UsageStats fallback changed foreground selection to: " +
+                    if (detectedPackage.isEmpty()) "<none>" else detectedPackage
+            )
+            selectedPackage = detectedPackage
+        }
+        return true
     }
 
     private fun getEnabledPackages(): Set<String> {

@@ -30,6 +30,7 @@
         android:minSdkVersion="34" />
 
     <application
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3449812173238940~1437919646" />
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:usesCleartextTraffic="false"

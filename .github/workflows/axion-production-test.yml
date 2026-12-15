@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - ".github/workflows/axion-production-test.yml"
+      - "gradle/libs.versions.toml"
 
 permissions:
   contents: read

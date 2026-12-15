@@ -55,6 +55,7 @@ internal class ForegroundAppDetector(
         if (!powerManager.isInteractive || keyguardManager.isKeyguardLocked) {
             foregroundPackage = ""
             explicitlyIdle = true
+            pendingBackgroundAt = 0L
             queryFrom = now
             return foregroundPackage
         }
@@ -109,6 +110,7 @@ internal class ForegroundAppDetector(
                     isScreenUnavailable(eventType) -> {
                         foregroundPackage = ""
                         explicitlyIdle = true
+                        pendingBackgroundAt = 0L
                     }
 
                     isForegroundEvent(eventType) -> {

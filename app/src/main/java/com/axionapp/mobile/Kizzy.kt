@@ -346,12 +346,7 @@ internal fun ComponentActivity.Kizzy(
                 ExperimentalRpcAppsScreen(
                     onBackPressed = { navController.popBackStack() },
                     state = experimentalRpcViewModel.value.uiState.collectAsState().value,
-                    onEvent = experimentalRpcViewModel.value::onEvent,
-                    onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned) {
-                            Toast.makeText(this@Kizzy, "The ad isn't available right now. Please try again, or choose Remove Ads.", Toast.LENGTH_LONG).show()
-                        }
-                    }
+                    onEvent = experimentalRpcViewModel.value::onEvent
                 )
             }
         }

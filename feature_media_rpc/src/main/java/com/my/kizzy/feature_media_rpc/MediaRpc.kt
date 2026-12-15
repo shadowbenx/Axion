@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.filled.PlaylistAddCircle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -83,6 +85,7 @@ fun MediaRPC(
     state: MediaAppsState,
     hasNotificationAccess: Boolean,
     updateMediaAppEnabled: (String) -> Unit,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
     var mediaRpcRunning by remember { mutableStateOf(AppUtils.mediaRpcRunning()) }
@@ -99,6 +102,7 @@ fun MediaRPC(
         canScroll = { true })
     var searchText by remember { mutableStateOf("") }
     var isSearchBarVisible by remember { mutableStateOf(false) }
+    var pendingRewardTarget by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = Modifier
@@ -154,16 +158,11 @@ fun MediaRPC(
                 isChecked = mediaRpcRunning,
                 enabled = hasNotificationAccess
             ) {
-                mediaRpcRunning = !mediaRpcRunning
-                when (mediaRpcRunning) {
-                    true -> {
-                        context.stopService(Intent(context, AppDetectionService::class.java))
-                        context.stopService(Intent(context, CustomRpcService::class.java))
-                        context.stopService(Intent(context, ExperimentalRpc::class.java))
-                        context.startService(Intent(context, MediaRpcService::class.java))
-                    }
-
-                    false -> context.stopService(Intent(context, MediaRpcService::class.java))
+                if (mediaRpcRunning) {
+                    mediaRpcRunning = false
+                    context.stopService(Intent(context, MediaRpcService::class.java))
+                } else {
+                    pendingRewardTarget = "__MEDIA_RPC_MASTER__"
                 }
             }
             LazyColumn {
@@ -273,7 +272,14 @@ fun MediaRPC(
                                 name = state.apps[i].name,
                                 pkg = state.apps[i].pkg,
                                 isChecked = state.enabledApps[state.apps[i].pkg] ?: false,
-                                onClick = { updateMediaAppEnabled(state.apps[i].pkg) }
+                                onClick = {
+                                    val pkg = state.apps[i].pkg
+                                    if (state.enabledApps[pkg] == true) {
+                                        updateMediaAppEnabled(pkg)
+                                    } else {
+                                        pendingRewardTarget = pkg
+                                    }
+                                }
                             )
                         } else {
                             Spacer(modifier = Modifier.height(0.dp))
@@ -282,5 +288,33 @@ fun MediaRPC(
                 }
             }
         }
+    }
+ 
+    pendingRewardTarget?.let { target ->
+        val isMaster = target == "__MEDIA_RPC_MASTER__"
+        AlertDialog(
+            onDismissRequest = { pendingRewardTarget = null },
+            title = { Text(if (isMaster) "Watch an ad to enable Media RPC?" else "Watch an ad to enable this app?") },
+            text = { Text("The feature activates only after the rewarded ad grants its reward. Turning it off is always free.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRewardTarget = null
+                    onRewardedEnable {
+                        if (isMaster) {
+                            mediaRpcRunning = true
+                            context.stopService(Intent(context, AppDetectionService::class.java))
+                            context.stopService(Intent(context, CustomRpcService::class.java))
+                            context.stopService(Intent(context, ExperimentalRpc::class.java))
+                            context.startService(Intent(context, MediaRpcService::class.java))
+                        } else {
+                            updateMediaAppEnabled(target)
+                        }
+                    }
+                }) { Text("Watch ad") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRewardTarget = null }) { Text("Not now") }
+            }
+        )
     }
 }

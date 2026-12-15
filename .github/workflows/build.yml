@@ -15,6 +15,7 @@ on:
     branches:
       - master
       - unity-ads-latency-fix
+      - axion-hybrid-com-axionapp-mobile
 
 permissions:
   contents: write

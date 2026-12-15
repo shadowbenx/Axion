@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import com.my.kizzy.feature_rpc_base.AppUtils
 import com.my.kizzy.feature_rpc_base.R
 import com.my.kizzy.feature_rpc_base.recap.UsageRecap
+import com.my.kizzy.feature_rpc_base.recap.RecapPeriod
 import com.my.kizzy.feature_rpc_base.services.AppDetectionService
 import com.my.kizzy.feature_rpc_base.services.CustomRpcService
 import com.my.kizzy.feature_rpc_base.services.ExperimentalRpc
@@ -170,7 +171,7 @@ class WeekTotalWidgetProvider : AxionWidgetBase() {
         if (!UsageRecap.hasUsageAccess(context)) {
             return AxionWidgets.cardViews(context, "THIS WEEK", "Grant access", "Tap to open AXION")
         }
-        val r = UsageRecap.weekly(context)
+        val r = UsageRecap.forPeriod(context, RecapPeriod.WEEKLY)
         return AxionWidgets.cardViews(
             context,
             "THIS WEEK",
@@ -186,7 +187,7 @@ class TopAppWidgetProvider : AxionWidgetBase() {
         if (!UsageRecap.hasUsageAccess(context)) {
             return AxionWidgets.cardViews(context, "TOP APP", "Grant access", "Tap to open AXION")
         }
-        val top = UsageRecap.weekly(context).topApps.firstOrNull()
+        val top = UsageRecap.forPeriod(context, RecapPeriod.WEEKLY).topApps.firstOrNull()
         return if (top == null) {
             AxionWidgets.cardViews(context, "TOP APP", "No data yet", "Use your phone and check back")
         } else {
@@ -204,7 +205,7 @@ class TodayWidgetProvider : AxionWidgetBase() {
         if (!UsageRecap.hasUsageAccess(context)) {
             return AxionWidgets.cardViews(context, "TODAY", "Grant access", "Tap to open AXION")
         }
-        val r = UsageRecap.weekly(context)
+        val r = UsageRecap.forPeriod(context, RecapPeriod.WEEKLY)
         return AxionWidgets.cardViews(
             context,
             "TODAY",

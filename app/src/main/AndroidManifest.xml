@@ -68,10 +68,10 @@
                 android:resource="@xml/shortcuts" />
         </activity>
         <activity
-            android:name=".feature_crash_handler.CrashHandler"
+            android:name="com.my.kizzy.feature_crash_handler.CrashHandler"
             android:exported="false" />
         <activity
-            android:name=".feature_rpc_base.services.DialogActivity"
+            android:name="com.my.kizzy.feature_rpc_base.services.DialogActivity"
             android:exported="true"
             android:theme="@style/ActivityTranslucent">
             <intent-filter>
@@ -79,7 +79,7 @@
                 <category android:name="android.intent.category.EMBED" />
             </intent-filter>
         </activity>
-        <activity android:name=".feature_rpc_base.services.ShortcutsActivity"
+        <activity android:name="com.my.kizzy.feature_rpc_base.services.ShortcutsActivity"
             android:exported="true"
             android:theme="@style/ActivityTranslucent">
             <intent-filter>
@@ -119,12 +119,12 @@
                 android:value="true" />
         </service>
 
-        <service android:name=".feature_rpc_base.services.ExperimentalRpc"
+        <service android:name="com.my.kizzy.feature_rpc_base.services.ExperimentalRpc"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false"/>
 
         <service
-            android:name=".feature_rpc_base.services.KizzyTileService"
+            android:name="com.my.kizzy.feature_rpc_base.services.KizzyTileService"
             android:icon="@drawable/ic_tile_play"
             android:label="@string/qs_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"

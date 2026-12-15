@@ -20,6 +20,12 @@ data class WeeklyRecap(
     val todayMillis: Long get() = days.lastOrNull()?.millis ?: 0L
 }
 
+enum class RecapPeriod(val label: String, val days: Int) {
+    DAILY("Daily", 1),
+    WEEKLY("Weekly", 7),
+    MONTHLY("Monthly", 30)
+}
+
 object UsageRecap {
 
     @Suppress("DEPRECATION")
@@ -46,38 +52,19 @@ object UsageRecap {
         return c.timeInMillis
     }
 
-    /** Last 7 days (oldest first, today last). Needs usage access. */
-    fun weekly(context: Context): WeeklyRecap {
+    /** Rolling daily, 7-day, or 30-day recap. Android controls historical data retention. */
+    fun forPeriod(context: Context, period: RecapPeriod): WeeklyRecap {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val pm = context.packageManager
         val now = System.currentTimeMillis()
-        val dayFormat = SimpleDateFormat("EEE", Locale.getDefault())
+        val dayFormat = SimpleDateFormat(
+            if (period == RecapPeriod.MONTHLY) "d MMM" else "EEE",
+            Locale.getDefault()
+        )
         val perApp = LinkedHashMap<String, Long>()
-        val launchable = HashMap<String, Boolean>()
-
-        // Seed every user-launchable installed app so the recap can show apps with
-        // zero recorded use as well as apps that were actively used this week.
-        try {
-            pm.getInstalledApplications(0).forEach { info ->
-                val pkg = info.packageName
-                if (pkg != context.packageName) {
-                    val canLaunch = try {
-                        pm.getLaunchIntentForPackage(pkg) != null
-                    } catch (_: Exception) {
-                        false
-                    }
-                    if (canLaunch) {
-                        launchable[pkg] = true
-                        perApp[pkg] = 0L
-                    }
-                }
-            }
-        } catch (_: Exception) {
-            // Usage records below still populate the recap if package enumeration is restricted.
-        }
         val days = ArrayList<DayUsage>()
 
-        for (daysAgo in 6 downTo 0) {
+        for (daysAgo in (period.days - 1) downTo 0) {
             val start = startOfDay(daysAgo)
             val end = if (daysAgo == 0) now else startOfDay(daysAgo - 1)
             var dayTotal = 0L
@@ -89,12 +76,10 @@ object UsageRecap {
             for ((pkg, s) in stats) {
                 val t = s.totalTimeInForeground
                 if (t <= 0L || pkg == context.packageName) continue
-                val ok = launchable.getOrPut(pkg) {
-                    try {
-                        pm.getLaunchIntentForPackage(pkg) != null
-                    } catch (e: Exception) {
-                        false
-                    }
+                val ok = try {
+                    pm.getLaunchIntentForPackage(pkg) != null
+                } catch (_: Exception) {
+                    false
                 }
                 if (!ok) continue
                 dayTotal += t
@@ -104,6 +89,7 @@ object UsageRecap {
         }
 
         val top = perApp.entries
+            .filter { it.value > 0L }
             .sortedByDescending { it.value }
             .map { AppUsage(it.key, labelOf(context, it.key), it.value) }
 
@@ -130,9 +116,9 @@ object UsageRecap {
         return if (h > 0) "${h}h ${m}m" else "${m}m"
     }
 
-    fun shareText(recap: WeeklyRecap): String {
+    fun shareText(recap: WeeklyRecap, period: RecapPeriod): String {
         val sb = StringBuilder()
-        sb.append("My AXION weekly recap\n")
+        sb.append("My AXION ${period.label.lowercase()} recap\n")
         sb.append("Total screen time: ").append(formatDuration(recap.totalMillis)).append('\n')
         sb.append("Daily average: ").append(formatDuration(recap.dailyAverageMillis)).append('\n')
         if (recap.topApps.isNotEmpty()) {

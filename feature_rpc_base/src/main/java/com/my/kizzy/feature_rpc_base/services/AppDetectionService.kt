@@ -47,10 +47,7 @@ class AppDetectionService : Service() {
 
     private var runningPackage = ""
     @Volatile private var selectedPackage = ""
-    private var lastUsageEventTimestamp = 0L
     private var lastFullReconciliationAt = 0L
-    private var lastHandledEventTimestamp = 0L
-    private val handledEventKeys = LinkedHashSet<String>()
     private var lastRpcRecoveryAt = 0L
     private var detectionJob: Job? = null
     private var presenceJob: Job? = null
@@ -115,10 +112,7 @@ class AppDetectionService : Service() {
         val initialNow = System.currentTimeMillis()
         // Recover the most recent foreground app when the service starts mid-session.
         // UsageEvents are read locally and are never uploaded or persisted by AXION.
-        lastUsageEventTimestamp = initialNow - 24 * 60 * 60 * 1_000L
         lastFullReconciliationAt = 0L
-        lastHandledEventTimestamp = 0L
-        handledEventKeys.clear()
         detectionJob = scope.launch {
             try {
                 val startupNow = System.currentTimeMillis()
@@ -207,10 +201,19 @@ class AppDetectionService : Service() {
 
     private fun collectForegroundEvents(now: Long, lookbackMillis: Long) {
         val usageStatsManager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
-        val startTime = maxOf(now - lookbackMillis, lastUsageEventTimestamp - 1_500L)
+
+        // Always honor the requested lookback. In particular, the 30-second recovery
+        // pass must not be clamped to the normal polling cursor or it cannot recover
+        // events that Android delivered late while the service was busy or suspended.
+        val startTime = (now - lookbackMillis).coerceAtLeast(0L)
         val events = usageStatsManager.queryEvents(startTime, now)
         val event = UsageEvents.Event()
         val enabledPackages = getEnabledPackages()
+
+        // UsageEvents are returned in timestamp order. Replaying the complete window
+        // therefore leaves selectedPackage set to the most recent foreground app in
+        // that window, including during startup and recovery scans.
+        var latestEventTimestamp = Long.MIN_VALUE
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
@@ -223,29 +226,17 @@ class AppDetectionService : Service() {
 
             val packageName = event.packageName ?: continue
             val eventTimestamp = event.timeStamp
-            val eventKey = "$eventTimestamp|$packageName|${event.eventType}"
-            if (eventTimestamp < lastHandledEventTimestamp) continue
+            if (eventTimestamp < latestEventTimestamp) continue
+            latestEventTimestamp = eventTimestamp
 
-            val isNewEvent = handledEventKeys.add(eventKey)
-            if (isNewEvent && eventTimestamp > lastHandledEventTimestamp) {
-                lastHandledEventTimestamp = eventTimestamp
-            }
-            while (handledEventKeys.size > 256) {
-                val iterator = handledEventKeys.iterator()
-                if (iterator.hasNext()) {
-                    iterator.next()
-                    iterator.remove()
-                }
-            }
-
-            // Re-evaluate even replayed events: app selection may have changed while the
-            // same app stayed in the foreground, and service startup may happen mid-session.
-            // A switch to an unselected app or launcher must clear the previous presence.
+            // Re-evaluate every event in the window, including events seen on an
+            // earlier poll. This is intentional: a wider recovery pass must be able
+            // to reconstruct the latest foreground app from the complete event window.
+            // A switch to an unselected app or launcher must clear the old presence.
             selectedPackage = if (
                 packageName !in EXCLUDED_APPS && packageName in enabledPackages
             ) packageName else ""
         }
-        lastUsageEventTimestamp = now - 1_500L
     }
 
     private fun getEnabledPackages(): Set<String> {

@@ -139,6 +139,7 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_experimentalRpc),
             icon = R.drawable.ic_dev_rpc,
             route = Routes.EXPERIMENTAL_RPC,
+            requiresReward = !Prefs.isAdFree(),
             onClick = { navigateTo(it) },
             isChecked = AppUtils.experimentalRpcRunning(),
             onCheckedChange = {

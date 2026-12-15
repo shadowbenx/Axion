@@ -32,6 +32,8 @@ import androidx.compose.material.icons.outlined.AppSettingsAlt
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
@@ -84,9 +86,11 @@ fun ExperimentalRpcScreen(
     hasNotificationAccess: Boolean,
     navigateToAppSelection: () -> Unit,
     onEvent: (UiEvent) -> Unit,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
     var experimentalRpcRunning by remember { mutableStateOf(AppUtils.experimentalRpcRunning()) }
+    var showEnableConfirmation by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
         rememberTopAppBarState(),
         canScroll = { true }
@@ -144,16 +148,11 @@ fun ExperimentalRpcScreen(
                 isChecked = experimentalRpcRunning,
                 enabled = hasUsageAccess && hasNotificationAccess,
             ) {
-                experimentalRpcRunning = !experimentalRpcRunning
-                when (experimentalRpcRunning) {
-                    true -> {
-                        context.stopService(Intent(context, AppDetectionService::class.java))
-                        context.stopService(Intent(context, CustomRpcService::class.java))
-                        context.stopService(Intent(context, MediaRpcService::class.java))
-                        context.startService(Intent(context, ExperimentalRpc::class.java))
-                    }
-
-                    false -> context.stopService(Intent(context, ExperimentalRpc::class.java))
+                if (experimentalRpcRunning) {
+                    experimentalRpcRunning = false
+                    context.stopService(Intent(context, ExperimentalRpc::class.java))
+                } else {
+                    showEnableConfirmation = true
                 }
             }
             LazyColumn {
@@ -314,6 +313,29 @@ fun ExperimentalRpcScreen(
                 }
             }
         }
+    }
+
+    if (showEnableConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showEnableConfirmation = false },
+            title = { Text("Watch an ad to enable Experimental RPC?") },
+            text = { Text("Experimental RPC will activate only after the rewarded ad grants its reward. Turning it off is always free.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showEnableConfirmation = false
+                    onRewardedEnable {
+                        experimentalRpcRunning = true
+                        context.stopService(Intent(context, AppDetectionService::class.java))
+                        context.stopService(Intent(context, CustomRpcService::class.java))
+                        context.stopService(Intent(context, MediaRpcService::class.java))
+                        context.startService(Intent(context, ExperimentalRpc::class.java))
+                    }
+                }) { Text("Watch ad") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEnableConfirmation = false }) { Text("Not now") }
+            }
+        )
     }
 }
 

@@ -1,6 +1,5 @@
 package com.my.kizzy.feature_rpc_base.services
 
-import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -47,11 +46,10 @@ class AppDetectionService : Service() {
 
     private var runningPackage = ""
     @Volatile private var selectedPackage = ""
-    private var selectedPackageMissingSince = 0L
     private var lastUsageEventTimestamp = 0L
-    private var lastProcessCheckAt = 0L
-    private var checkedPackage = ""
-    private var selectedProcessIsAlive = false
+    private var lastFullReconciliationAt = 0L
+    private var lastHandledEventTimestamp = 0L
+    private val handledEventKeys = LinkedHashSet<String>()
     private var lastRpcRecoveryAt = 0L
     private var detectionJob: Job? = null
     private var iconUploadJob: Job? = null
@@ -111,68 +109,57 @@ class AppDetectionService : Service() {
             )
         }
 
-        lastUsageEventTimestamp = System.currentTimeMillis() - 15_000L
+        val initialNow = System.currentTimeMillis()
+        lastUsageEventTimestamp = initialNow - 30_000L
+        lastFullReconciliationAt = 0L
+        lastHandledEventTimestamp = 0L
+        handledEventKeys.clear()
         detectionJob = scope.launch {
             while (isActive) {
                 val now = System.currentTimeMillis()
                 try {
-                    collectForegroundEvents(now)
-                    val enabledPackages = getEnabledPackages()
+                    // Normal pass reads recent UsageEvents with an overlap. Every five
+                    // seconds, a wider replay reconciles events delayed by Android/OEM limits.
+                    val recoveryPass = now - lastFullReconciliationAt >= 5_000L
+                    collectForegroundEvents(now, if (recoveryPass) 30_000L else 2_000L)
+                    if (recoveryPass) lastFullReconciliationAt = now
 
+                    val enabledPackages = getEnabledPackages()
                     if (selectedPackage.isNotEmpty() && selectedPackage !in enabledPackages) {
                         selectedPackage = ""
-                        selectedPackageMissingSince = 0L
-                        checkedPackage = ""
-                        runningPackage = ""
-                        lastRpcRecoveryAt = 0L
-                        handleDisabledPackage()
                     }
 
-                    if (selectedPackage.isNotEmpty()) {
-                        if (selectedPackage != checkedPackage || now - lastProcessCheckAt >= 1_000L) {
-                            selectedProcessIsAlive = isPackageProcessRunning(selectedPackage)
-                            checkedPackage = selectedPackage
-                            lastProcessCheckAt = now
-                        }
-
-                        if (selectedProcessIsAlive) {
-                            selectedPackageMissingSince = 0L
-                            if (selectedPackage != runningPackage) {
-                                handleEnabledPackage(selectedPackage, getRpcButtons())
-                                runningPackage = selectedPackage
-                                lastRpcRecoveryAt = now
-                            } else if (!kizzyRPC.isRpcRunning() && now - lastRpcRecoveryAt >= 1_000L) {
-                                handleEnabledPackage(selectedPackage, getRpcButtons())
-                                lastRpcRecoveryAt = now
-                            }
+                    if (selectedPackage != runningPackage) {
+                        if (selectedPackage.isEmpty()) {
+                            handleDisabledPackage()
+                            runningPackage = ""
                         } else {
-                            if (selectedPackageMissingSince == 0L) {
-                                selectedPackageMissingSince = now
-                            // Keep the selected presence while Android temporarily hides a
-                            // background process from ActivityManager. Only clear it after a
-                            // sustained absence, so backgrounding an app does not drop RPC.
-                            } else if (now - selectedPackageMissingSince >= 30_000L) {
-                                selectedPackage = ""
-                                selectedPackageMissingSince = 0L
-                                checkedPackage = ""
-                                selectedProcessIsAlive = false
-                                runningPackage = ""
-                                lastRpcRecoveryAt = 0L
-                                handleDisabledPackage()
-                            }
+                            handleEnabledPackage(selectedPackage, getRpcButtons())
+                            runningPackage = selectedPackage
                         }
+                        lastRpcRecoveryAt = now
+                    } else if (
+                        selectedPackage.isNotEmpty() &&
+                        !kizzyRPC.isRpcRunning() &&
+                        now - lastRpcRecoveryAt >= 1_500L
+                    ) {
+                        handleEnabledPackage(selectedPackage, getRpcButtons())
+                        lastRpcRecoveryAt = now
                     }
+                } catch (exception: CancellationException) {
+                    throw exception
                 } catch (exception: Exception) {
                     Log.e("AXION-AppDetection", "Detection cycle failed", exception)
                 }
-                delay(300L)
+                delay(500L)
             }
         }
     }
 
-    private fun collectForegroundEvents(now: Long) {
+    private fun collectForegroundEvents(now: Long, lookbackMillis: Long) {
         val usageStatsManager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
-        val events = usageStatsManager.queryEvents(lastUsageEventTimestamp, now)
+        val startTime = maxOf(now - lookbackMillis, lastUsageEventTimestamp - 1_500L)
+        val events = usageStatsManager.queryEvents(startTime, now)
         val event = UsageEvents.Event()
         val enabledPackages = getEnabledPackages()
 
@@ -183,33 +170,31 @@ class AppDetectionService : Service() {
             } else {
                 event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
             }
+            if (!isForegroundEvent) continue
 
-            if (isForegroundEvent) {
-                val packageName = event.packageName ?: continue
-                if (packageName !in EXCLUDED_APPS && packageName in enabledPackages) {
-                    selectedPackage = packageName
-                    selectedPackageMissingSince = 0L
-                    selectedProcessIsAlive = false
-                    checkedPackage = ""
+            val packageName = event.packageName ?: continue
+            val eventTimestamp = event.timeStamp
+            val eventKey = "$eventTimestamp|$packageName|${event.eventType}"
+            if (eventTimestamp < lastHandledEventTimestamp || !handledEventKeys.add(eventKey)) {
+                continue
+            }
+            if (eventTimestamp > lastHandledEventTimestamp) {
+                lastHandledEventTimestamp = eventTimestamp
+            }
+            while (handledEventKeys.size > 256) {
+                val iterator = handledEventKeys.iterator()
+                if (iterator.hasNext()) {
+                    iterator.next()
+                    iterator.remove()
                 }
             }
+
+            // A switch to an unselected app or launcher must clear the previous presence.
+            selectedPackage = if (
+                packageName !in EXCLUDED_APPS && packageName in enabledPackages
+            ) packageName else ""
         }
-        lastUsageEventTimestamp = now
-    }
-
-    private fun isPackageProcessRunning(packageName: String): Boolean {
-        val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-        return activityManager.runningAppProcesses?.any { process ->
-            process.processName == packageName || process.pkgList?.contains(packageName) == true
-        } == true
-    }
-
-    private fun getEnabledPackages(): List<String> {
-        return Json.decodeFromString(Prefs[Prefs.ENABLED_APPS, "[]"])
-    }
-
-    private fun getRpcButtons(): RpcButtons {
-        return Json.decodeFromString(Prefs[Prefs.RPC_BUTTONS_DATA, "{}"])
+        lastUsageEventTimestamp = now - 1_500L
     }
 
     private suspend fun handleEnabledPackage(packageName: String, rpcButtons: RpcButtons) {
@@ -266,7 +251,7 @@ class AppDetectionService : Service() {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
-                    Log.w("AXION-AppDetection", "App icon upload failed for $packageName", exception)
+                    Log.w("AXION-AppDetection", "App icon upload failed", exception)
                 }
             }
         }
@@ -288,7 +273,7 @@ class AppDetectionService : Service() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
-                Log.w("AXION-AppDetection", "Notification icon load failed for $packageName", exception)
+                Log.w("AXION-AppDetection", "Notification icon load failed", exception)
             }
         }
     }
@@ -305,7 +290,7 @@ class AppDetectionService : Service() {
         return Notification.Builder(this, Constants.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_apps)
             .setContentTitle(getString(R.string.service_enabled))
-            .setContentText(packageName)
+            .setContentText(AppUtils.getAppName(packageName))
             .addAction(R.drawable.ic_apps, getString(R.string.exit), pendingIntent)
             .addAction(R.drawable.ic_apps, getString(R.string.restart), restartPendingIntent)
     }
@@ -324,6 +309,6 @@ class AppDetectionService : Service() {
     }
 
     companion object {
-        val EXCLUDED_APPS = listOf("com.axion.app", "com.my.kizzy", "com.discord")
+        val EXCLUDED_APPS = listOf("com.axionapp.mobile", "com.my.kizzy", "com.discord")
     }
 }

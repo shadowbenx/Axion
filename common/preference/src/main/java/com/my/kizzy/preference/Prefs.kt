@@ -99,6 +99,24 @@ object Prefs {
         set(ENABLED_MEDIA_APPS, Json.encodeToString(enabledPackages))
     }
 
+    /**
+     * Returns a stable, installation-specific AXION ID. It is generated once and
+     * persisted in the encrypted MMKV store; it is not derived from device hardware.
+     */
+    fun getOrCreateAxionId(): String {
+        val existing = get(AXION_ID, "")
+        if (existing.matches(Regex("^AXN-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$"))) {
+            return existing
+        }
+        val raw = java.util.UUID.randomUUID().toString()
+            .replace("-", "")
+            .take(12)
+            .uppercase()
+        val generated = "AXN-${raw.substring(0, 4)}-${raw.substring(4, 8)}-${raw.substring(8, 12)}"
+        set(AXION_ID, generated)
+        return generated
+    }
+
     fun getUser(): User? {
         val userJson = get(USER_DATA, "")
         return when {
@@ -145,6 +163,9 @@ object Prefs {
     const val ENABLED_APPS = "enabled_apps"
     const val ENABLED_MEDIA_APPS = "enabled_media_apps"
     const val ENABLED_EXPERIMENTAL_APPS = "enabled_experimental_apps"
+    const val AXION_ID = "axion_installation_id"
+    const val AXION_AD_FREE = "axion_verified_ad_free"
+    const val AXION_RECOVERY_CODE = "axion_recovery_code"
 
     //Media Rpc Preferences
     const val MEDIA_RPC_ARTIST_NAME = "media_rpc_artist_name"

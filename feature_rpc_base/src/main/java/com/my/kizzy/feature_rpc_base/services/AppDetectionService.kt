@@ -113,11 +113,23 @@ class AppDetectionService : Service() {
         }
 
         val initialNow = System.currentTimeMillis()
-        lastUsageEventTimestamp = initialNow - 30_000L
+        // Recover the most recent foreground app when the service starts mid-session.
+        // UsageEvents are read locally and are never uploaded or persisted by AXION.
+        lastUsageEventTimestamp = initialNow - 24 * 60 * 60 * 1_000L
         lastFullReconciliationAt = 0L
         lastHandledEventTimestamp = 0L
         handledEventKeys.clear()
         detectionJob = scope.launch {
+            try {
+                val startupNow = System.currentTimeMillis()
+                collectForegroundEvents(startupNow, 24 * 60 * 60 * 1_000L)
+                lastFullReconciliationAt = startupNow
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.w("AXION-AppDetection", "Initial foreground reconciliation failed", exception)
+            }
+
             while (isActive) {
                 val now = System.currentTimeMillis()
                 try {
@@ -212,10 +224,10 @@ class AppDetectionService : Service() {
             val packageName = event.packageName ?: continue
             val eventTimestamp = event.timeStamp
             val eventKey = "$eventTimestamp|$packageName|${event.eventType}"
-            if (eventTimestamp < lastHandledEventTimestamp || !handledEventKeys.add(eventKey)) {
-                continue
-            }
-            if (eventTimestamp > lastHandledEventTimestamp) {
+            if (eventTimestamp < lastHandledEventTimestamp) continue
+
+            val isNewEvent = handledEventKeys.add(eventKey)
+            if (isNewEvent && eventTimestamp > lastHandledEventTimestamp) {
                 lastHandledEventTimestamp = eventTimestamp
             }
             while (handledEventKeys.size > 256) {
@@ -226,6 +238,8 @@ class AppDetectionService : Service() {
                 }
             }
 
+            // Re-evaluate even replayed events: app selection may have changed while the
+            // same app stayed in the foreground, and service startup may happen mid-session.
             // A switch to an unselected app or launcher must clear the previous presence.
             selectedPackage = if (
                 packageName !in EXCLUDED_APPS && packageName in enabledPackages

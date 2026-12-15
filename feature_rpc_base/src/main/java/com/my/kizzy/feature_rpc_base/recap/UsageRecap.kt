@@ -52,8 +52,29 @@ object UsageRecap {
         val pm = context.packageManager
         val now = System.currentTimeMillis()
         val dayFormat = SimpleDateFormat("EEE", Locale.getDefault())
-        val perApp = HashMap<String, Long>()
+        val perApp = LinkedHashMap<String, Long>()
         val launchable = HashMap<String, Boolean>()
+
+        // Seed every user-launchable installed app so the recap can show apps with
+        // zero recorded use as well as apps that were actively used this week.
+        try {
+            pm.getInstalledApplications(0).forEach { info ->
+                val pkg = info.packageName
+                if (pkg != context.packageName) {
+                    val canLaunch = try {
+                        pm.getLaunchIntentForPackage(pkg) != null
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (canLaunch) {
+                        launchable[pkg] = true
+                        perApp[pkg] = 0L
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Usage records below still populate the recap if package enumeration is restricted.
+        }
         val days = ArrayList<DayUsage>()
 
         for (daysAgo in 6 downTo 0) {
@@ -84,7 +105,6 @@ object UsageRecap {
 
         val top = perApp.entries
             .sortedByDescending { it.value }
-            .take(5)
             .map { AppUsage(it.key, labelOf(context, it.key), it.value) }
 
         return WeeklyRecap(

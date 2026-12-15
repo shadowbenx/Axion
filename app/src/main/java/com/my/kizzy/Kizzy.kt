@@ -66,6 +66,7 @@ import com.my.kizzy.feature_rpc_base.services.ExperimentalRpc
 import com.my.kizzy.feature_rpc_base.services.MediaRpcService
 import com.my.kizzy.feature_settings.language.Language
 import com.my.kizzy.feature_settings.rpc_settings.RpcSettings
+import com.my.kizzy.feature_settings.RemoveAdsScreen
 import com.my.kizzy.feature_settings.style.Appearance
 import com.my.kizzy.feature_settings.style.DarkThemePreferences
 import com.my.kizzy.feature_startup.StartUp
@@ -168,6 +169,9 @@ internal fun ComponentActivity.Kizzy(
                     },
                     navigateToLogsScreen = {
                         navController.navigate(Routes.LOGS_SCREEN)
+                    },
+                    navigateToRemoveAds = {
+                        navController.navigate(Routes.REMOVE_ADS)
                     },
                     onRewardedEnable = { onRewardEarned ->
                         UnityAdsController.showRewarded(
@@ -275,6 +279,9 @@ internal fun ComponentActivity.Kizzy(
                 DarkThemePreferences {
                     navController.popBackStack()
                 }
+            }
+            animatedComposable(Routes.REMOVE_ADS) {
+                RemoveAdsScreen(onBackPressed = { navController.popBackStack() })
             }
             animatedComposable(Routes.RPC_SETTINGS) {
                 RpcSettings { navController.popBackStack() }

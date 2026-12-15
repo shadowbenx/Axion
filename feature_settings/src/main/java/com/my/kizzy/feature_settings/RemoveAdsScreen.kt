@@ -166,6 +166,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text(" Ad-free AXION", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                     }
                     Text("Choose a one-time lifetime purchase or a yearly pass. Payments are processed securely by Paystack.")
+                    Text("Prices are displayed in USD; checkout is charged in the NGN equivalent.")
                     Text("No AXION account, password, identity document, or Discord data is required.")
                     if (Prefs.isAdFree()) {
                         Text("Ad-free access is currently active on this device.", fontWeight = FontWeight.SemiBold)
@@ -181,7 +182,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text("Yearly", fontWeight = FontWeight.SemiBold)
                         Text("Manual renewal • 12 months")
                     }
-                    Text("₦100", fontWeight = FontWeight.Bold)
+                    Text("$0.52", fontWeight = FontWeight.Bold)
                 }
             }
             Card {
@@ -191,7 +192,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text("Lifetime", fontWeight = FontWeight.SemiBold)
                         Text("One payment • no renewal")
                     }
-                    Text("₦3,000", fontWeight = FontWeight.Bold)
+                    Text("$12.19", fontWeight = FontWeight.Bold)
                 }
             }
 

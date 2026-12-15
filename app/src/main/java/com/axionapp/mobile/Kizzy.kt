@@ -21,6 +21,7 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,6 +78,7 @@ import com.my.kizzy.preference.Prefs
 import xyz.dead8309.feature_experimental_rpc.ExperimentalRpcScreen
 import xyz.dead8309.feature_experimental_rpc.ExperimentalRpcViewmodel
 import xyz.dead8309.feature_experimental_rpc.apps.ExperimentalRpcAppsScreen
+import kotlinx.coroutines.delay
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalAnimationApi::class)
@@ -342,10 +344,24 @@ internal fun ComponentActivity.Kizzy(
 private fun BannerAdView() {
     val activity = LocalContext.current as? Activity ?: return
     var bannerView by remember { mutableStateOf<View?>(null) }
+    var adFree by remember { mutableStateOf(Prefs.isAdFree()) }
 
-    DisposableEffect(activity) {
-        UnityAdsController.loadBanner(activity) { loadedView ->
-            bannerView = loadedView
+    LaunchedEffect(Unit) {
+        while (true) {
+            val current = Prefs.isAdFree()
+            if (current != adFree) adFree = current
+            delay(1_000L)
+        }
+    }
+
+    DisposableEffect(activity, adFree) {
+        if (adFree) {
+            UnityAdsController.destroyBanner()
+            bannerView = null
+        } else {
+            UnityAdsController.loadBanner(activity) { loadedView ->
+                bannerView = loadedView
+            }
         }
         onDispose {
             (bannerView?.parent as? ViewGroup)?.removeView(bannerView)

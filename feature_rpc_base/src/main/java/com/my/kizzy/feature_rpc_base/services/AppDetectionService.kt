@@ -29,6 +29,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
@@ -52,6 +53,7 @@ class AppDetectionService : Service() {
     private val handledEventKeys = LinkedHashSet<String>()
     private var lastRpcRecoveryAt = 0L
     private var detectionJob: Job? = null
+    private var presenceJob: Job? = null
     private var iconUploadJob: Job? = null
     private var notificationIconJob: Job? = null
     private var iconUploadPackage = ""
@@ -72,6 +74,7 @@ class AppDetectionService : Service() {
 
     override fun onDestroy() {
         detectionJob?.cancel()
+        presenceJob?.cancel()
         iconUploadJob?.cancel()
         notificationIconJob?.cancel()
         scope.cancel()
@@ -129,21 +132,55 @@ class AppDetectionService : Service() {
                         selectedPackage = ""
                     }
 
-                    if (selectedPackage != runningPackage) {
-                        if (selectedPackage.isEmpty()) {
+                    val currentPackage = selectedPackage
+                    if (currentPackage != runningPackage) {
+                        val previousPackage = runningPackage
+                        runningPackage = currentPackage
+                        presenceJob?.cancel()
+
+                        if (currentPackage.isEmpty()) {
                             handleDisabledPackage()
-                            runningPackage = ""
                         } else {
-                            handleEnabledPackage(selectedPackage, getRpcButtons())
-                            runningPackage = selectedPackage
+                            // Keep the detection loop free of network/WebSocket work. A slow
+                            // Discord response must not delay the next foreground-app event.
+                            presenceJob = scope.launch {
+                                try {
+                                    if (selectedPackage == currentPackage) {
+                                        handleEnabledPackage(
+                                            currentPackage,
+                                            getRpcButtons(),
+                                            isNewPackage = previousPackage != currentPackage
+                                        )
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (exception: Exception) {
+                                    Log.e("AXION-AppDetection", "Presence update failed", exception)
+                                }
+                            }
                         }
                         lastRpcRecoveryAt = now
                     } else if (
-                        selectedPackage.isNotEmpty() &&
+                        currentPackage.isNotEmpty() &&
                         !kizzyRPC.isRpcRunning() &&
                         now - lastRpcRecoveryAt >= 1_500L
                     ) {
-                        handleEnabledPackage(selectedPackage, getRpcButtons())
+                        presenceJob?.cancel()
+                        presenceJob = scope.launch {
+                            try {
+                                if (selectedPackage == currentPackage) {
+                                    handleEnabledPackage(
+                                        currentPackage,
+                                        getRpcButtons(),
+                                        isNewPackage = false
+                                    )
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                Log.e("AXION-AppDetection", "Discord reconnect failed", exception)
+                            }
+                        }
                         lastRpcRecoveryAt = now
                     }
                 } catch (exception: CancellationException) {
@@ -197,7 +234,27 @@ class AppDetectionService : Service() {
         lastUsageEventTimestamp = now - 1_500L
     }
 
-    private suspend fun handleEnabledPackage(packageName: String, rpcButtons: RpcButtons) {
+    private fun getEnabledPackages(): Set<String> {
+        val savedPackages = Prefs[Prefs.ENABLED_APPS, "[]"]
+        return try {
+            Json.decodeFromString<List<String>>(savedPackages).toSet()
+        } catch (exception: Exception) {
+            Log.w("AXION-AppDetection", "Saved app selection could not be read", exception)
+            emptySet()
+        }
+    }
+
+    private fun getRpcButtons(): RpcButtons {
+        val savedButtons = Prefs[Prefs.RPC_BUTTONS_DATA, "{}"]
+        return try {
+            Json.decodeFromString<RpcButtons>(savedButtons)
+        } catch (exception: Exception) {
+            Log.w("AXION-AppDetection", "Saved Discord buttons could not be read", exception)
+            RpcButtons()
+        }
+    }
+
+    private suspend fun handleEnabledPackage(\n        packageName: String,\n        rpcButtons: RpcButtons,\n        isNewPackage: Boolean\n    ) {
         val appName = AppUtils.getAppName(packageName)
         val activityType = Prefs[Prefs.CUSTOM_ACTIVITY_TYPE, 0]
         val activityStatus = Prefs[Prefs.CUSTOM_ACTIVITY_STATUS, "dnd"]

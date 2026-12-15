@@ -67,6 +67,8 @@ import com.my.kizzy.ui.components.preference.PreferencesHint
 fun AppsRPC(
     state: AppsState,
     updateAppEnabled: (String) -> Unit,
+    requiresRewardForApp: (String) -> Boolean,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit,
     onBackPressed: () -> Unit,
     hasUsageAccess: Boolean,
 ) {
@@ -182,7 +184,15 @@ fun AppsRPC(
                                 name = state.apps[i].name,
                                 pkg = state.apps[i].pkg,
                                 isChecked = state.enabledApps[state.apps[i].pkg] ?: false,
-                                onClick = { updateAppEnabled(state.apps[i].pkg) }
+                                onClick = {
+                                    val pkg = state.apps[i].pkg
+                                    val isEnabled = state.enabledApps[pkg] ?: false
+                                    if (isEnabled || !requiresRewardForApp(pkg)) {
+                                        updateAppEnabled(pkg)
+                                    } else {
+                                        onRewardedEnable { updateAppEnabled(pkg) }
+                                    }
+                                }
                             )
                         } else {
                             Spacer(modifier = Modifier.height(0.dp))

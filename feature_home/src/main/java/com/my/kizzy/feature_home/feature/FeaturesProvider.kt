@@ -112,7 +112,6 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_consoleRpc),
             icon = R.drawable.ic_console_games,
             route = Routes.CONSOLE_RPC,
-            requiresReward = !Prefs.isAdFree(),
             isChecked = AppUtils.customRpcRunning(),
             onClick = {
                 navigateTo(it)
@@ -140,7 +139,6 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_experimentalRpc),
             icon = R.drawable.ic_dev_rpc,
             route = Routes.EXPERIMENTAL_RPC,
-            requiresReward = !Prefs.isAdFree(),
             onClick = { navigateTo(it) },
             isChecked = AppUtils.experimentalRpcRunning(),
             onCheckedChange = {

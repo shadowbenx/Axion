@@ -124,7 +124,26 @@ fun RecapScreen(onBackPressed: () -> Unit) {
             when {
                 !hasAccess -> NeedAccessCard(context)
                 r == null -> Text("Loading your week...", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> RecapContent(r, onShare = { shareRecap(context, r) })
+                else -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RecapPeriod.values().forEach { period ->
+                            if (selectedPeriod == period) {
+                                Button(onClick = { selectedPeriod = period }, modifier = Modifier.weight(1f)) {
+                                    Text(period.label)
+                                }
+                            } else {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { selectedPeriod = period },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(period.label) }
+                            }
+                        }
+                    }
+                    RecapContent(r, selectedPeriod, onShare = { shareRecap(context, r, selectedPeriod) })
+                }
             }
             Spacer(Modifier.height(8.dp))
         }

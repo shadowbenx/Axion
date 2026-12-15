@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,6 +91,7 @@ fun CustomRPC(
     state: UiState = UiState(),
     onBackPressed: () -> Unit,
     onEvent: (UiEvent) -> Unit = {},
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { onRewardEarned -> onRewardEarned() },
 ) {
     val snackBarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -96,7 +99,8 @@ fun CustomRPC(
         onBackPressed = onBackPressed,
         onEvent = onEvent,
         snackBarHostState = snackBarHostState,
-        state = state
+        state = state,
+        onRewardedEnable = onRewardedEnable
     )
     if (state.showBottomSheet) {
         BottomSheet(onEvent = onEvent, onDismiss = {
@@ -168,7 +172,7 @@ fun CustomRpcScreen(
     state: UiState,
     onBackPressed: () -> Unit,
     onEvent: (UiEvent) -> Unit,
-
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit,
     ) {
     val scrollBehavior =
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -203,7 +207,8 @@ fun CustomRpcScreen(
             RpcTextFieldsColumn(
                 snackBarHostState = snackBarHostState,
                 uiState = state,
-                onEvent = onEvent
+                onEvent = onEvent,
+                onRewardedEnable = onRewardedEnable
             )
         }
     }
@@ -214,12 +219,14 @@ private fun RpcTextFieldsColumn(
     onEvent: (UiEvent) -> Unit,
     uiState: UiState,
     snackBarHostState: SnackbarHostState,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var isCustomRpcEnabled by remember {
         mutableStateOf(AppUtils.customRpcRunning())
     }
+    var showEnableConfirmation by remember { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -228,20 +235,11 @@ private fun RpcTextFieldsColumn(
                 title = stringResource(id = R.string.enable_customRpc),
                 isChecked = isCustomRpcEnabled
             ) {
-                isCustomRpcEnabled = !isCustomRpcEnabled
-                when (isCustomRpcEnabled) {
-                    true -> {
-                        context.stopService(Intent(context, AppDetectionService::class.java))
-                        context.stopService(Intent(context, MediaRpcService::class.java))
-                        context.stopService(Intent(context, ExperimentalRpc::class.java))
-                        val intent = Intent(context, CustomRpcService::class.java)
-                        val string = uiState.rpcConfig.dataToString()
-                        intent.putExtra("RPC", string)
-                        Prefs[Prefs.LAST_RUN_CUSTOM_RPC] = string
-                        context.startService(intent)
-                    }
-
-                    false -> context.stopService(Intent(context, CustomRpcService::class.java))
+                if (isCustomRpcEnabled) {
+                    isCustomRpcEnabled = false
+                    context.stopService(Intent(context, CustomRpcService::class.java))
+                } else {
+                    showEnableConfirmation = true
                 }
             }
         }
@@ -688,6 +686,33 @@ private fun RpcTextFieldsColumn(
                 Spacer(modifier = Modifier.size(100.dp))
             }
         }
+    }
+
+    if (showEnableConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showEnableConfirmation = false },
+            title = { Text("Watch an ad to enable Custom RPC?") },
+            text = { Text("Custom RPC will activate only after the rewarded ad grants its reward. Turning it off is always free.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showEnableConfirmation = false
+                    onRewardedEnable {
+                        isCustomRpcEnabled = true
+                        context.stopService(Intent(context, AppDetectionService::class.java))
+                        context.stopService(Intent(context, MediaRpcService::class.java))
+                        context.stopService(Intent(context, ExperimentalRpc::class.java))
+                        val intent = Intent(context, CustomRpcService::class.java)
+                        val string = uiState.rpcConfig.dataToString()
+                        intent.putExtra("RPC", string)
+                        Prefs[Prefs.LAST_RUN_CUSTOM_RPC] = string
+                        context.startService(intent)
+                    }
+                }) { Text("Watch ad") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEnableConfirmation = false }) { Text("Not now") }
+            }
+        )
     }
 }
 

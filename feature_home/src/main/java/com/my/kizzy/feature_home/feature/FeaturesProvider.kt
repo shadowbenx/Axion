@@ -41,7 +41,7 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_appDetection),
             icon = R.drawable.ic_apps,
             route = Routes.APPS_DETECTION,
-            requiresReward = true,
+            requiresReward = !Prefs.isAdFree(),
             isChecked = AppUtils.appDetectionRunning(),
             showSwitch = hasUsageAccess.value,
             onClick = {

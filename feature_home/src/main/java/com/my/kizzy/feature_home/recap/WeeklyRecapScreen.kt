@@ -59,15 +59,17 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.my.kizzy.feature_rpc_base.recap.UsageRecap
 import com.my.kizzy.feature_rpc_base.recap.WeeklyRecap
+import com.my.kizzy.feature_rpc_base.recap.RecapPeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WeeklyRecapScreen(onBackPressed: () -> Unit) {
+fun RecapScreen(onBackPressed: () -> Unit) {
     val context = LocalContext.current
     var hasAccess by remember { mutableStateOf(UsageRecap.hasUsageAccess(context)) }
+    var selectedPeriod by remember { mutableStateOf(RecapPeriod.DAILY) }
 
     // Re-check the permission when the user comes back from the settings screen.
     val owner = context as? LifecycleOwner
@@ -81,10 +83,10 @@ fun WeeklyRecapScreen(onBackPressed: () -> Unit) {
         onDispose { owner?.lifecycle?.removeObserver(observer) }
     }
 
-    val recap by produceState<WeeklyRecap?>(initialValue = null, hasAccess) {
+    val recap by produceState<WeeklyRecap?>(initialValue = null, hasAccess, selectedPeriod) {
         while (true) {
             value = if (hasAccess) {
-                withContext(Dispatchers.Default) { UsageRecap.weekly(context) }
+                withContext(Dispatchers.Default) { UsageRecap.forPeriod(context, selectedPeriod) }
             } else null
             delay(15_000L)
         }
@@ -93,7 +95,7 @@ fun WeeklyRecapScreen(onBackPressed: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Weekly Recap", fontWeight = FontWeight.Bold) },
+                title = { Text("Recap", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -102,7 +104,7 @@ fun WeeklyRecapScreen(onBackPressed: () -> Unit) {
                 actions = {
                     val r = recap
                     if (r != null) {
-                        IconButton(onClick = { shareRecap(context, r) }) {
+                        IconButton(onClick = { shareRecap(context, r, selectedPeriod) }) {
                             Icon(Icons.Default.Share, contentDescription = "Share")
                         }
                     }
@@ -152,7 +154,7 @@ private fun NeedAccessCard(context: Context) {
 }
 
 @Composable
-private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
+private fun RecapContent(r: WeeklyRecap, period: RecapPeriod, onShare: () -> Unit) {
     // Hero card
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -161,7 +163,7 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
     ) {
         Column(Modifier.padding(22.dp)) {
             Text(
-                "LAST 7 DAYS",
+                if (period == RecapPeriod.DAILY) "TODAY" else if (period == RecapPeriod.WEEKLY) "LAST 7 DAYS" else "LAST 30 DAYS",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -186,7 +188,7 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(18.dp)) {
-            Text("Daily screen time", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(if (period == RecapPeriod.DAILY) "Today's app usage" else "Daily screen time", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Spacer(Modifier.height(12.dp))
             val max = (r.days.maxOfOrNull { it.millis } ?: 1L).coerceAtLeast(1L)
             Row(
@@ -214,7 +216,7 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
                         Spacer(Modifier.height(4.dp))
                         Box(
                             Modifier
-                                .width(22.dp)
+                                .width(if (r.days.size > 10) 6.dp else 22.dp)
                                 .height((100 * fraction).dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(
@@ -275,7 +277,7 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
     }
 }
 
-private fun shareRecap(context: Context, recap: WeeklyRecap) {
+private fun shareRecap(context: Context, recap: WeeklyRecap, period: RecapPeriod) {
     val width = 1080
     val rowHeight = 92
     val height = 900 + recap.topApps.size * rowHeight
@@ -300,8 +302,8 @@ private fun shareRecap(context: Context, recap: WeeklyRecap) {
     }
 
     drawText("axion", 92f, 145f, 54f, accent, true)
-    drawText("WEEKLY SCREEN-TIME RECAP", 92f, 215f, 27f, muted, true)
-    drawText("LAST 7 DAYS", 92f, 320f, 25f, muted, true)
+    drawText("${period.label.uppercase()} SCREEN-TIME RECAP", 92f, 215f, 27f, muted, true)
+    drawText(if (period == RecapPeriod.DAILY) "TODAY" else if (period == RecapPeriod.WEEKLY) "LAST 7 DAYS" else "LAST 30 DAYS", 92f, 320f, 25f, muted, true)
     drawText(UsageRecap.formatDuration(recap.totalMillis), 92f, 405f, 76f, white, true)
     drawText("Daily average  •  ${UsageRecap.formatDuration(recap.dailyAverageMillis)}", 92f, 465f, 27f, muted)
 
@@ -324,15 +326,15 @@ private fun shareRecap(context: Context, recap: WeeklyRecap) {
     drawText("Generated with axion", 92f, (height - 100).toFloat(), 24f, muted)
 
     val directory = File(context.cacheDir, "shared").apply { mkdirs() }
-    val file = File(directory, "axion-weekly-recap.png")
+    val file = File(directory, "axion-recap.png")
     FileOutputStream(file).use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output) }
     bitmap.recycle()
 
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
-        putExtra(Intent.EXTRA_SUBJECT, "My AXION weekly recap")
-        putExtra(Intent.EXTRA_TEXT, UsageRecap.shareText(recap))
+        putExtra(Intent.EXTRA_SUBJECT, "My AXION ${period.label.lowercase()} recap")
+        putExtra(Intent.EXTRA_TEXT, UsageRecap.shareText(recap, period))
         putExtra(Intent.EXTRA_STREAM, uri)
         clipData = ClipData.newUri(context.contentResolver, "AXION weekly recap", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

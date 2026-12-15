@@ -274,7 +274,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
 
     if (showRecoveryCode) {
         AlertDialog(
-            onDismissRequest = { showRecoveryCode = false },
+            onDismissRequest = { clipboard.setText(AnnotatedString(newRecoveryCode)); showRecoveryCode = false },
             title = { Text("Save your recovery code") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -297,9 +297,8 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 TextButton(onClick = {
                     clipboard.setText(AnnotatedString(newRecoveryCode))
                     showRecoveryCode = false
-                    openCheckout()
                 }) {
-                    Text("Copy code & open checkout")
+                    Text("Copy code")
                 }
             }
         )

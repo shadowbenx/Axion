@@ -117,9 +117,26 @@ class AppDetectionService : Service() {
         detectionJob = scope.launch {
             try {
                 val startupNow = System.currentTimeMillis()
-                val primaryFound = collectForegroundEvents(startupNow, 24 * 60 * 60 * 1_000L)
+                val primaryFound = try {
+                    collectForegroundEvents(startupNow, 24 * 60 * 60 * 1_000L)
+                } catch (primaryError: Exception) {
+                    Log.w(
+                        "AXION-AppDetection",
+                        "Initial UsageEvents detection failed; trying UsageStats fallback",
+                        primaryError
+                    )
+                    false
+                }
                 if (!primaryFound) {
-                    collectForegroundStats(startupNow)
+                    try {
+                        collectForegroundStats(startupNow)
+                    } catch (fallbackError: Exception) {
+                        Log.w(
+                            "AXION-AppDetection",
+                            "Initial UsageStats fallback failed",
+                            fallbackError
+                        )
+                    }
                 }
                 lastFullReconciliationAt = startupNow
             } catch (exception: CancellationException) {
@@ -134,10 +151,19 @@ class AppDetectionService : Service() {
                     // Normal pass reads recent UsageEvents with an overlap. Every five
                     // seconds, a wider replay reconciles events delayed by Android/OEM limits.
                     val recoveryPass = now - lastFullReconciliationAt >= 5_000L
-                    val primaryFound = collectForegroundEvents(
-                        now,
-                        if (recoveryPass) 30_000L else 2_000L
-                    )
+                    val primaryFound = try {
+                        collectForegroundEvents(
+                            now,
+                            if (recoveryPass) 30_000L else 2_000L
+                        )
+                    } catch (primaryError: Exception) {
+                        Log.w(
+                            "AXION-AppDetection",
+                            "UsageEvents detection failed; trying UsageStats fallback",
+                            primaryError
+                        )
+                        false
+                    }
                     if (recoveryPass) lastFullReconciliationAt = now
 
                     // UsageEvents is the fast primary detector. If its recent event

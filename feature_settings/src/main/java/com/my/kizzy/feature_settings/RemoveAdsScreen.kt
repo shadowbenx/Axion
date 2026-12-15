@@ -182,7 +182,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text("Yearly", fontWeight = FontWeight.SemiBold)
                         Text("Manual renewal • 12 months")
                     }
-                    Text("$0.52", fontWeight = FontWeight.Bold)
+                    Text("$0.22", fontWeight = FontWeight.Bold)
                 }
             }
             Card {

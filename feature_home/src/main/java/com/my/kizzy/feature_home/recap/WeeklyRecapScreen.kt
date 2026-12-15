@@ -2,6 +2,15 @@ package com.my.kizzy.feature_home.recap
 
 import android.content.Context
 import android.content.Intent
+import android.content.ClipData
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +61,7 @@ import com.my.kizzy.feature_rpc_base.recap.UsageRecap
 import com.my.kizzy.feature_rpc_base.recap.WeeklyRecap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,9 +82,12 @@ fun WeeklyRecapScreen(onBackPressed: () -> Unit) {
     }
 
     val recap by produceState<WeeklyRecap?>(initialValue = null, hasAccess) {
-        value = if (hasAccess) {
-            withContext(Dispatchers.Default) { UsageRecap.weekly(context) }
-        } else null
+        while (true) {
+            value = if (hasAccess) {
+                withContext(Dispatchers.Default) { UsageRecap.weekly(context) }
+            } else null
+            delay(15_000L)
+        }
     }
 
     Scaffold(
@@ -263,10 +276,66 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
 }
 
 private fun shareRecap(context: Context, recap: WeeklyRecap) {
+    val width = 1080
+    val rowHeight = 92
+    val height = (560 + recap.topApps.size * rowHeight + 150).coerceAtMost(7000)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val background = android.graphics.Color.rgb(13, 10, 23)
+    val panel = android.graphics.Color.rgb(29, 23, 45)
+    val white = android.graphics.Color.rgb(250, 248, 255)
+    val muted = android.graphics.Color.rgb(183, 173, 204)
+    val accent = android.graphics.Color.rgb(167, 139, 250)
+    canvas.drawColor(background)
+
+    paint.color = panel
+    canvas.drawRoundRect(RectF(48f, 48f, 1032f, height - 48f), 42f, 42f, paint)
+
+    fun drawText(value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false) {
+        paint.color = color
+        paint.textSize = size
+        paint.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+        canvas.drawText(value, x, y, paint)
+    }
+
+    drawText("axion", 92f, 145f, 54f, accent, true)
+    drawText("WEEKLY SCREEN-TIME RECAP", 92f, 215f, 27f, muted, true)
+    drawText("LAST 7 DAYS", 92f, 320f, 25f, muted, true)
+    drawText(UsageRecap.formatDuration(recap.totalMillis), 92f, 405f, 76f, white, true)
+    drawText("Daily average  •  ${UsageRecap.formatDuration(recap.dailyAverageMillis)}", 92f, 465f, 27f, muted)
+
+    paint.color = accent
+    canvas.drawRoundRect(RectF(92f, 515f, 988f, 520f), 3f, 3f, paint)
+    drawText("APP USAGE", 92f, 590f, 27f, muted, true)
+
+    var y = 675f
+    recap.topApps.forEachIndexed { index, app ->
+        drawText("${index + 1}. ${app.label.take(34)}", 92f, y, 29f, white, true)
+        drawText(UsageRecap.formatDuration(app.millis), 760f, y, 27f, accent, true)
+        val barWidth = (app.millis.toFloat() / (recap.topApps.maxOfOrNull { it.millis } ?: 1L).coerceAtLeast(1L) * 896f)
+            .coerceIn(0f, 896f)
+        paint.color = android.graphics.Color.rgb(65, 53, 88)
+        canvas.drawRoundRect(RectF(92f, y + 22f, 988f, y + 34f), 6f, 6f, paint)
+        paint.color = accent
+        canvas.drawRoundRect(RectF(92f, y + 22f, 92f + barWidth, y + 34f), 6f, 6f, paint)
+        y += rowHeight.toFloat()
+    }
+    drawText("Generated with axion", 92f, (height - 100).toFloat(), 24f, muted)
+
+    val directory = File(context.cacheDir, "shared").apply { mkdirs() }
+    val file = File(directory, "axion-weekly-recap.png")
+    FileOutputStream(file).use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output) }
+    bitmap.recycle()
+
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
     val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
+        type = "image/png"
         putExtra(Intent.EXTRA_SUBJECT, "My AXION weekly recap")
         putExtra(Intent.EXTRA_TEXT, UsageRecap.shareText(recap))
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newUri(context.contentResolver, "AXION weekly recap", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(send, "Share recap").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

@@ -272,14 +272,7 @@ fun MediaRPC(
                                 name = state.apps[i].name,
                                 pkg = state.apps[i].pkg,
                                 isChecked = state.enabledApps[state.apps[i].pkg] ?: false,
-                                onClick = {
-                                    val pkg = state.apps[i].pkg
-                                    if (state.enabledApps[pkg] == true) {
-                                        updateMediaAppEnabled(pkg)
-                                    } else {
-                                        pendingRewardTarget = pkg
-                                    }
-                                }
+                                onClick = { updateMediaAppEnabled(state.apps[i].pkg) }
                             )
                         } else {
                             Spacer(modifier = Modifier.height(0.dp))

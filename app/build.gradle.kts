@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.my.kizzy"
+    namespace = "com.axionapp.mobile"
 
     defaultConfig {
         applicationId = "com.axionapp.mobile"

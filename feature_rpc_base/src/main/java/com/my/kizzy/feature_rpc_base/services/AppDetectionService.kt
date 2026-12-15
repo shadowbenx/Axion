@@ -254,14 +254,17 @@ class AppDetectionService : Service() {
         }
     }
 
-    private suspend fun handleEnabledPackage(\n        packageName: String,\n        rpcButtons: RpcButtons,\n        isNewPackage: Boolean\n    ) {
+    private suspend fun handleEnabledPackage(
+        packageName: String,
+        rpcButtons: RpcButtons,
+        isNewPackage: Boolean
+    ) {
         val appName = AppUtils.getAppName(packageName)
         val activityType = Prefs[Prefs.CUSTOM_ACTIVITY_TYPE, 0]
         val activityStatus = Prefs[Prefs.CUSTOM_ACTIVITY_STATUS, "dnd"]
 
         // Send the activity name first. Resolving an uncached app icon uploads it to Discord,
         // so that work must never block app detection or the initial presence update.
-        val isNewPackage = packageName != runningPackage
         kizzyRPC.apply {
             if (isNewPackage) {
                 setStartTimestamps(System.currentTimeMillis())

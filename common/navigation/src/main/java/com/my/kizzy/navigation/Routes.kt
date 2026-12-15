@@ -38,6 +38,7 @@ class Routes {
         const val LANGUAGES = "languages"
         const val STYLE_AND_APPEARANCE = "style_and_appearance"
         const val RPC_SETTINGS = "rpc_settings"
+        const val REMOVE_ADS = "remove_ads"
 
         /* Display Screen */
         const val DARK_THEME ="dark_theme_screen"

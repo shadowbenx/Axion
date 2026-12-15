@@ -71,6 +71,7 @@ fun SettingsDrawer(
     navigateToAbout: () -> Unit,
     navigateToRpcSettings: () -> Unit,
     navigateToLogsScreen: () -> Unit,
+    navigateToRemoveAds: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     Surface(
@@ -135,6 +136,14 @@ fun SettingsDrawer(
                     }
                 }
                 item {
+                    SettingsItemCard(
+                        title = "Remove Ads",
+                        icon = Icons.Outlined.Star
+                    ) {
+                        navigateToRemoveAds()
+                    }
+                }
+                item {
                     HorizontalDivider()
                 }
                 item {
@@ -145,10 +154,10 @@ fun SettingsDrawer(
                 }
                 item {
                     SettingsItemCard(
-                        title = stringResource(id = R.string.drawer_faq),
+                        title = "axion",
                         icon = Icons.AutoMirrored.Rounded.HelpOutline
                     ) {
-                        uriHandler.openUri("https://kizzy.vercel.app/#FAQ")
+                        uriHandler.openUri("https://axion.site.je")
                     }
                 }
                 item {
@@ -309,7 +318,8 @@ fun SettingsDrawerPreview() {
             navigateToLanguages = {},
             navigateToAbout = {},
             navigateToRpcSettings = {},
-            navigateToLogsScreen = {}
+            navigateToLogsScreen = {},
+            navigateToRemoveAds = {}
         )
     }
 }

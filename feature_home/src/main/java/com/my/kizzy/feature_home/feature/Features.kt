@@ -42,6 +42,7 @@ import com.google.accompanist.flowlayout.FlowMainAxisAlignment
 import com.google.accompanist.flowlayout.FlowRow
 import com.google.accompanist.flowlayout.SizeMode
 import com.my.kizzy.resources.R
+import com.my.kizzy.preference.Prefs
 import com.my.kizzy.ui.components.KSwitch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,7 +133,7 @@ fun Features(
                                     modifier = Modifier.rotate(-90f),
                                     onClick = {
                                         val enable = !feature.isChecked
-                                        if (enable && feature.requiresReward) {
+                                        if (enable && feature.requiresReward && !Prefs.isAdFree()) {
                                             pendingRewardToggle = index to feature
                                         } else {
                                             feature.onCheckedChange(enable)

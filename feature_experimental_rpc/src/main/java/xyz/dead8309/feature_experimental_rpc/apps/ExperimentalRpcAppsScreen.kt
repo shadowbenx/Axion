@@ -85,7 +85,6 @@ import xyz.dead8309.feature_experimental_rpc.UiState
 @Composable
 private fun loadAppIcon(packageName: String): ImageBitmap? {
     val context = LocalContext.current
-    var pendingRewardApp by remember { mutableStateOf<String?>(null) }
     return remember(packageName) {
         try {
             val pm = context.packageManager
@@ -132,6 +131,7 @@ fun ExperimentalRpcAppsScreen(
 ) {
     var searchText by remember { mutableStateOf("") }
     var isSearchBarVisible by remember { mutableStateOf(false) }
+    var pendingRewardApp by remember { mutableStateOf<String?>(null) }
     Scaffold(
         topBar = {
             TopAppBar(

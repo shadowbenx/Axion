@@ -19,6 +19,15 @@ internal object AxionPaymentApi {
     suspend fun restore(recoveryCode: String): JSONObject =
         post("axion-payment-restore", JSONObject().put("recovery_code", recoveryCode))
 
+    suspend fun submitRefundRequest(email: String, reference: String, reason: String): JSONObject =
+        post(
+            "axion-refund-request",
+            JSONObject()
+                .put("email", email)
+                .put("reference", reference)
+                .put("reason", reason)
+        )
+
     private suspend fun post(function: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val connection = (URL("$BASE_URL/functions/v1/$function").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"

@@ -137,6 +137,7 @@ object Prefs {
     const val AD_FREE_UNTIL = "ad_free_until"
     const val PAYMENT_EMAIL = "payment_email"
     const val PAYMENT_PENDING_REFERENCE = "payment_pending_reference"
+    const val PAYMENT_CHECKOUT_URL = "payment_checkout_url"
     const val PAYMENT_RECOVERY_CODE = "payment_recovery_code"
 
     fun isAdFree(): Boolean {

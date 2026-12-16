@@ -282,7 +282,10 @@ private fun RecapContent(r: WeeklyRecap, selectedDays: Int, onShare: () -> Unit)
 private fun shareRecap(context: Context, recap: WeeklyRecap) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "My AXION weekly recap")
+        putExtra(
+            Intent.EXTRA_SUBJECT,
+            if (recap.days.size == 1) "My AXION daily recap" else "My AXION weekly recap"
+        )
         putExtra(Intent.EXTRA_TEXT, UsageRecap.shareText(recap))
     }
     context.startActivity(Intent.createChooser(send, "Share recap").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

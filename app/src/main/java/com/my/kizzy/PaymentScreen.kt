@@ -1,6 +1,7 @@
 package com.my.kizzy
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -142,6 +143,10 @@ internal fun PaymentScreen(onBackPressed: () -> Unit) {
     var pendingReference by remember {
         mutableStateOf(context.getSharedPreferences("axion_payment", Context.MODE_PRIVATE)
             .getString("pending_reference", "").orEmpty())
+    }
+    var lastPaidReference by remember {
+        mutableStateOf(context.getSharedPreferences("axion_payment", Context.MODE_PRIVATE)
+            .getString("last_paid_reference", "").orEmpty())
     }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("AXION lifetime access is a one-time purchase. No subscription.") }
@@ -291,7 +296,12 @@ internal fun PaymentScreen(onBackPressed: () -> Unit) {
                             val accessToken = result.getString("access_token")
                             AxionEntitlement.saveActive(context, accessToken)
                             context.getSharedPreferences("axion_payment", Context.MODE_PRIVATE)
-                                .edit().remove("pending_reference").remove("pending_email").apply()
+                                .edit()
+                                .putString("last_paid_reference", pendingReference)
+                                .remove("pending_reference")
+                                .remove("pending_email")
+                                .apply()
+                            lastPaidReference = pendingReference
                             pendingReference = ""
                             message = "Payment verified. Lifetime ad-free access is active."
                         }
@@ -321,6 +331,19 @@ internal fun PaymentScreen(onBackPressed: () -> Unit) {
             if (busy) CircularProgressIndicator()
             Text(message, color = MaterialTheme.colorScheme.secondary)
             Spacer(Modifier.height(12.dp))
+            TextButton(
+                onClick = {
+                    val body = Uri.encode(
+                        "Purchase email: ${email}\nPaystack transaction reference: ${lastPaidReference}\nReason for refund request: "
+                    )
+                    val subject = Uri.encode("AXION refund request")
+                    uriHandler.openUri("mailto:axionappcontact@gmail.com?subject=$subject&body=$body")
+                }
+            ) { Text("Need a refund? Contact AXION support") }
+            Text(
+                "Refund requests are reviewed manually; sending a request does not guarantee approval. Include your Paystack transaction reference and attach your receipt.",
+                style = MaterialTheme.typography.bodySmall
+            )
             Text(
                 "Use an email address you can access. AXION never asks for your email password, Google password, card details, or Discord session token.",
                 style = MaterialTheme.typography.bodySmall

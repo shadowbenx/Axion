@@ -71,6 +71,7 @@ fun SettingsDrawer(
     navigateToAbout: () -> Unit,
     navigateToRpcSettings: () -> Unit,
     navigateToLogsScreen: () -> Unit,
+    navigateToPremium: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     Surface(
@@ -166,6 +167,14 @@ fun SettingsDrawer(
                         icon = Icons.Outlined.Info
                     ) {
                         navigateToAbout()
+                    }
+                }
+                item {
+                    SettingsItemCard(
+                        title = "AXION Lifetime",
+                        icon = Icons.Outlined.Star
+                    ) {
+                        navigateToPremium()
                     }
                 }
                 item {

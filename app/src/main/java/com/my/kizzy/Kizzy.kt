@@ -178,8 +178,14 @@ internal fun ComponentActivity.Kizzy(
                     navigateToLogsScreen = {
                         navController.navigate(Routes.LOGS_SCREEN)
                     },
+                    navigateToPremium = {
+                        navController.navigate(Routes.PREMIUM)
+                    },
                     onRewardedEnable = onRewardedEnable
                 )
+            }
+            animatedComposable(Routes.PREMIUM) {
+                PaymentScreen(onBackPressed = { navController.popBackStack() })
             }
             animatedComposable(Routes.WEEKLY_RECAP) {
                 WeeklyRecapScreen(onBackPressed = { navController.popBackStack() })
@@ -334,6 +340,8 @@ internal fun ComponentActivity.Kizzy(
 
 @Composable
 private fun BannerAdView() {
+    val adFree by AxionEntitlement.adFree.collectAsState()
+    if (adFree) return
     val activity = LocalContext.current as? Activity ?: return
     var bannerView by remember { mutableStateOf<View?>(null) }
 

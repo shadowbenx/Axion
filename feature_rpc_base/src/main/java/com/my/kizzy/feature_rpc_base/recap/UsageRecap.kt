@@ -47,7 +47,11 @@ object UsageRecap {
     }
 
     /** Last 7 days (oldest first, today last). Needs usage access. */
-    fun weekly(context: Context): WeeklyRecap {
+    fun weekly(context: Context): WeeklyRecap = forDays(context, 7)
+
+    /** A daily or weekly recap. Apps below 30 minutes are intentionally hidden. */
+    fun forDays(context: Context, dayCount: Int): WeeklyRecap {
+        val safeDayCount = dayCount.coerceIn(1, 7)
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val pm = context.packageManager
         val now = System.currentTimeMillis()
@@ -56,7 +60,7 @@ object UsageRecap {
         val launchable = HashMap<String, Boolean>()
         val days = ArrayList<DayUsage>()
 
-        for (daysAgo in 6 downTo 0) {
+        for (daysAgo in (safeDayCount - 1) downTo 0) {
             val start = startOfDay(daysAgo)
             val end = if (daysAgo == 0) now else startOfDay(daysAgo - 1)
             var dayTotal = 0L
@@ -79,12 +83,12 @@ object UsageRecap {
                 dayTotal += t
                 perApp[pkg] = (perApp[pkg] ?: 0L) + t
             }
-            days.add(DayUsage(dayFormat.format(start), dayTotal))
+            days.add(DayUsage(if (daysAgo == 0) "Today" else dayFormat.format(start), dayTotal))
         }
 
         val top = perApp.entries
+            .filter { it.value >= 30L * 60L * 1000L }
             .sortedByDescending { it.value }
-            .take(5)
             .map { AppUsage(it.key, labelOf(context, it.key), it.value) }
 
         return WeeklyRecap(
@@ -112,8 +116,8 @@ object UsageRecap {
 
     fun shareText(recap: WeeklyRecap): String {
         val sb = StringBuilder()
-        sb.append("My AXION weekly recap\n")
-        sb.append("Total screen time: ").append(formatDuration(recap.totalMillis)).append('\n')
+        sb.append(if (recap.days.size == 1) "My AXION daily recap\n" else "My AXION weekly recap\n")
+        sb.append(if (recap.days.size == 1) "Today's screen time: " else "Total screen time: ").append(formatDuration(recap.totalMillis)).append('\n')
         sb.append("Daily average: ").append(formatDuration(recap.dailyAverageMillis)).append('\n')
         if (recap.topApps.isNotEmpty()) {
             sb.append("\nTop apps:\n")

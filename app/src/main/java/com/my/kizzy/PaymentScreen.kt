@@ -195,7 +195,7 @@ internal fun PaymentScreen(onBackPressed: () -> Unit) {
                 fontWeight = FontWeight.Bold
             )
             Text("One payment. Lifetime access. Verify your email so you can restore your purchase on another device.")
-            if (adFree) {
+            if (adFree == true) {
                 Text("Lifetime access is active on this device.", color = MaterialTheme.colorScheme.primary)
             }
             OutlinedTextField(

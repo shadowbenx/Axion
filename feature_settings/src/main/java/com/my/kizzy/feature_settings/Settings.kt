@@ -153,14 +153,6 @@ fun SettingsDrawer(
                 }
                 item {
                     SettingsItemCard(
-                        title = "axion",
-                        icon = Icons.AutoMirrored.Rounded.HelpOutline
-                    ) {
-                        uriHandler.openUri("https://axion.site.je")
-                    }
-                }
-                item {
-                    SettingsItemCard(
                         title = "Discord",
                         icon = ImageVector.vectorResource(id = R.drawable.ic_discord)
                     ) {

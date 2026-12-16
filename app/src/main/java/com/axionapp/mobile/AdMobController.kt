@@ -249,7 +249,7 @@ internal object AdMobController {
                     }
                     Log.i(TAG, "Google rewarded ad loaded (testMode=${BuildConfig.DEBUG})")
                     val fallbackRequest = synchronized(this@AdMobController) { googleFallbackRequest }
-                if (fallbackRequest != null && request === fallbackRequest) showGoogleAd(fallbackRequest, ad)
+                    if (fallbackRequest != null && request === fallbackRequest) showGoogleAd(fallbackRequest, ad)
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
@@ -272,6 +272,7 @@ internal object AdMobController {
 
     private fun attemptGoogle(request: RewardRequest) {
         if (!isActive(request)) return
+        synchronized(this) { googleFallbackRequest = request }
         val cached = synchronized(this) { googleAd.also { googleAd = null } }
         if (cached != null) {
             showGoogleAd(request, cached)
@@ -361,6 +362,7 @@ internal object AdMobController {
             if (activeRequest !== request) false
             else {
                 activeRequest = null
+                if (googleFallbackRequest === request) googleFallbackRequest = null
                 true
             }
         }
@@ -373,13 +375,12 @@ internal object AdMobController {
                 ).show()
             }
         }
-        loadUnityAdIfNeeded()
-        loadGoogleAdIfNeeded()
     }
 
     private fun finishRequest(request: RewardRequest) {
         synchronized(this) {
-            if (activeRequest === request) activeRequest = null\n            if (googleFallbackRequest === request) googleFallbackRequest = null
+            if (activeRequest === request) activeRequest = null
+            if (googleFallbackRequest === request) googleFallbackRequest = null
         }
     }
 

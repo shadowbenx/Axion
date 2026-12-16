@@ -87,7 +87,7 @@ object UsageRecap {
         }
 
         val top = perApp.entries
-            .filter { it.value >= 30L * 60L * 1000L }
+            .filter { it.value > 30L * 60L * 1000L }
             .sortedByDescending { it.value }
             .map { AppUsage(it.key, labelOf(context, it.key), it.value) }
 

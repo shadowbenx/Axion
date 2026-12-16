@@ -12,14 +12,16 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.rewarded.RewardedAd as GoogleRewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.my.kizzy.preference.Prefs
+import com.unity3d.ads.AdExpiredListener
 import com.unity3d.ads.InitializationConfiguration
+import com.unity3d.ads.LoadConfiguration
 import com.unity3d.ads.ShowConfiguration
 import com.unity3d.ads.UnityAds
-import com.unity3d.ads.rewarded.LoadConfiguration
 import com.unity3d.ads.rewarded.RewardedAd as UnityRewardedAd
 import com.unity3d.ads.rewarded.RewardedShowListener
 import com.unity3d.ads.ShowFinishState
 import com.unity3d.ads.UnityAdsError
+import com.unity3d.ads.UnityAdsExperimental
 
 /**
  * Rewarded-ad coordinator.
@@ -55,6 +57,7 @@ internal object AdMobController {
     private var unityAd: UnityRewardedAd? = null
     private var googleAd: GoogleRewardedAd? = null
     private var activeRequest: RewardRequest? = null
+    private var googleFallbackRequest: RewardRequest? = null
 
     private val googleRewardedAdUnitId: String
         get() = if (BuildConfig.DEBUG) GOOGLE_TEST_REWARDED_AD_UNIT_ID
@@ -81,6 +84,7 @@ internal object AdMobController {
         }
     }
 
+    @OptIn(UnityAdsExperimental::class)
     private fun initializeUnity(context: Context) {
         synchronized(this) {
             if (unityInitialized || unityInitializing) return
@@ -159,7 +163,7 @@ internal object AdMobController {
 
             if (loadedAd != null) {
                 Log.i(TAG, "Unity rewarded ad loaded")
-                loadedAd.onAdExpired = com.unity3d.ads.AdExpiredListener {
+                loadedAd.onAdExpired = AdExpiredListener {
                     synchronized(this) { if (unityAd === loadedAd) unityAd = null }
                     Log.w(TAG, "Unity rewarded ad expired; reloading")
                     loadUnityAdIfNeeded()
@@ -244,7 +248,8 @@ internal object AdMobController {
                         request = activeRequest
                     }
                     Log.i(TAG, "Google rewarded ad loaded (testMode=${BuildConfig.DEBUG})")
-                    if (request != null && !unityInitialized) showGoogleAd(request, ad)
+                    val fallbackRequest = synchronized(this@AdMobController) { googleFallbackRequest }
+                if (fallbackRequest != null && request === fallbackRequest) showGoogleAd(fallbackRequest, ad)
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
@@ -258,7 +263,8 @@ internal object AdMobController {
                         TAG,
                         "Google rewarded ad load failed: domain=${error.domain}, code=${error.code}, message=${error.message}, response=${error.responseInfo}"
                     )
-                    if (request != null) showNoAdMessage(request)
+                    val fallbackRequest = synchronized(this@AdMobController) { googleFallbackRequest }
+                    if (fallbackRequest != null && request === fallbackRequest) showNoAdMessage(fallbackRequest)
                 }
             }
         )
@@ -373,7 +379,7 @@ internal object AdMobController {
 
     private fun finishRequest(request: RewardRequest) {
         synchronized(this) {
-            if (activeRequest === request) activeRequest = null
+            if (activeRequest === request) activeRequest = null\n            if (googleFallbackRequest === request) googleFallbackRequest = null
         }
     }
 

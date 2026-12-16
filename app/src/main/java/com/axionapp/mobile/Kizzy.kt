@@ -269,7 +269,16 @@ internal fun ComponentActivity.Kizzy(
                     onEvent = { viewModel.onUiEvent(it) },
                     isSearchBarVisible = viewModel.isSearchBarVisible.value,
                     state = viewModel.state.value,
-                    serviceEnabled = AppUtils.customRpcRunning()
+                    serviceEnabled = AppUtils.customRpcRunning(),
+                    onRewardedEnable = { onRewardEarned ->
+                        AdMobController.showRewarded(this@Kizzy, onRewardEarned) {
+                            Toast.makeText(
+                                this@Kizzy,
+                                "The ad isn't available right now. Please try again, or choose Remove Ads.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
                 )
             }
             animatedComposable(Routes.LANGUAGES) {

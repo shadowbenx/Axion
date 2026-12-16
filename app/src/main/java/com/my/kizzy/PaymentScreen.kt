@@ -77,7 +77,7 @@ private object AxionPaymentApi {
 }
 
 internal object AxionEntitlement {
-    val adFree = MutableStateFlow(false)
+    val adFree = MutableStateFlow<Boolean?>(null)
     private const val PREFS = "axion_entitlement"
     private const val TOKEN = "access_token"
     private const val VERIFIED_AT = "verified_at"
@@ -87,8 +87,11 @@ internal object AxionEntitlement {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val token = prefs.getString(TOKEN, null)
         val lastVerified = prefs.getLong(VERIFIED_AT, 0L)
-        adFree.value = !token.isNullOrBlank() && lastVerified > 0L &&
-            System.currentTimeMillis() - lastVerified <= CACHE_MAX_AGE_MS
+        adFree.value = when {
+            token.isNullOrBlank() -> false
+            lastVerified > 0L && System.currentTimeMillis() - lastVerified <= CACHE_MAX_AGE_MS -> true
+            else -> null
+        }
     }
 
     fun saveActive(context: Context, accessToken: String) {

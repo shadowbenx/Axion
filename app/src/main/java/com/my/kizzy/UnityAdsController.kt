@@ -95,6 +95,10 @@ internal object UnityAdsController {
     }
 
     fun loadBanner(activity: Activity, onLoaded: (View?) -> Unit) {
+        if (AxionEntitlement.adFree.value) {
+            onLoaded(null)
+            return
+        }
         val existing = synchronized(this) { bannerView }
         if (existing != null) {
             mainHandler.post { onLoaded(existing) }
@@ -168,6 +172,7 @@ internal object UnityAdsController {
     }
 
     fun preloadInterstitial() {
+        if (AxionEntitlement.adFree.value) return
         if (!initialized) {
             appContext?.let { initialize(it) }
             return
@@ -204,6 +209,10 @@ internal object UnityAdsController {
     }
 
     fun showInterstitial(activity: Activity, onFinished: () -> Unit) {
+        if (AxionEntitlement.adFree.value) {
+            onFinished()
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         val shouldShow = synchronized(this) {
             if (now - lastInterstitialShownAt < INTERSTITIAL_COOLDOWN_MS || !interstitialLoaded) {
@@ -258,6 +267,7 @@ internal object UnityAdsController {
     }
 
     fun preloadRewarded() {
+        if (AxionEntitlement.adFree.value) return
         if (!initialized) {
             appContext?.let { initialize(it) }
             return
@@ -308,6 +318,10 @@ internal object UnityAdsController {
         onRewardEarned: () -> Unit,
         onUnavailable: () -> Unit
     ) {
+        if (AxionEntitlement.adFree.value) {
+            onRewardEarned()
+            return
+        }
         val ready = synchronized(this) {
             if (rewardedLoaded) {
                 rewardedLoaded = false

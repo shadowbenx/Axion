@@ -209,7 +209,7 @@ internal object UnityAdsController {
     }
 
     fun showInterstitial(activity: Activity, onFinished: () -> Unit) {
-        if (AxionEntitlement.adFree.value) {
+        if (AxionEntitlement.adFree.value != false) {
             onFinished()
             return
         }
@@ -267,7 +267,7 @@ internal object UnityAdsController {
     }
 
     fun preloadRewarded() {
-        if (AxionEntitlement.adFree.value) return
+        if (AxionEntitlement.adFree.value != false) return
         if (!initialized) {
             appContext?.let { initialize(it) }
             return
@@ -318,7 +318,7 @@ internal object UnityAdsController {
         onRewardEarned: () -> Unit,
         onUnavailable: () -> Unit
     ) {
-        if (AxionEntitlement.adFree.value) {
+        if (AxionEntitlement.adFree.value != false) {
             onRewardEarned()
             return
         }

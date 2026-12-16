@@ -48,5 +48,6 @@ class Routes {
         /* About Screen */
         const val ABOUT = "about"
         const val CREDITS = "credits"
+        const val PREMIUM = "premium"
     }
 }

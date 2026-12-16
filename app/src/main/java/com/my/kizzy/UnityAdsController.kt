@@ -95,7 +95,7 @@ internal object UnityAdsController {
     }
 
     fun loadBanner(activity: Activity, onLoaded: (View?) -> Unit) {
-        if (AxionEntitlement.adFree.value) {
+        if (AxionEntitlement.adFree.value != false) {
             onLoaded(null)
             return
         }
@@ -172,7 +172,7 @@ internal object UnityAdsController {
     }
 
     fun preloadInterstitial() {
-        if (AxionEntitlement.adFree.value) return
+        if (AxionEntitlement.adFree.value != false) return
         if (!initialized) {
             appContext?.let { initialize(it) }
             return

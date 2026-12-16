@@ -341,7 +341,7 @@ internal fun ComponentActivity.Kizzy(
 @Composable
 private fun BannerAdView() {
     val adFree by AxionEntitlement.adFree.collectAsState()
-    if (adFree) return
+    if (adFree != false) return
     val activity = LocalContext.current as? Activity ?: return
     var bannerView by remember { mutableStateOf<View?>(null) }
 

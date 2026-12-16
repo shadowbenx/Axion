@@ -67,7 +67,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf(Prefs[Prefs.PAYMENT_EMAIL, ""]) }
-    var selectedPlan by remember { mutableStateOf("yearly") }
+    var selectedPlan by remember { mutableStateOf("monthly") }
     var recoveryInput by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -89,7 +89,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
             expiresAt?.let { Instant.parse(it).toEpochMilli() } ?: 0L
         } catch (_: Exception) { 0L }
         Prefs[Prefs.AD_FREE_LIFETIME] = plan == "lifetime"
-        Prefs[Prefs.AD_FREE_UNTIL] = if (plan == "yearly") expiry else 0L
+        Prefs[Prefs.AD_FREE_UNTIL] = if (plan == "lifetime") 0L else expiry
         Prefs.remove(Prefs.PAYMENT_PENDING_REFERENCE)
         Prefs.remove(Prefs.PAYMENT_CHECKOUT_URL)
         pendingReference = ""
@@ -97,7 +97,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
         message = if (plan == "lifetime") {
             "Lifetime ad-free access is active on this device."
         } else {
-            "Yearly ad-free access is active. You can renew manually before it expires."
+            if (plan == "monthly") "Monthly ad-free access is active. You can renew manually before it expires." else "Yearly ad-free access is active. You can renew manually before it expires."
         }
     }
 
@@ -112,9 +112,11 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 val restored = AxionPaymentApi.restore(recovery)
                 if (restored.optBoolean("success")) {
                     applyEntitlement(
-                        restored.optString("plan", "yearly"),
+                        restored.optString("plan", "monthly"),
                         restored.optString("expires_at").takeIf { it.isNotBlank() && it != "null" }
                     )
+                    newRecoveryCode = recovery
+                    showRecoveryCode = true
                 } else {
                     message = "Payment was verified, but the entitlement could not be loaded yet. Tap verify again."
                 }
@@ -177,12 +179,12 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
             Text("Choose your plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Card {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = selectedPlan == "yearly", onClick = { selectedPlan = "yearly" })
+                    RadioButton(selected = selectedPlan == "monthly", onClick = { selectedPlan = "monthly" })
                     Column(Modifier.weight(1f)) {
-                        Text("Yearly", fontWeight = FontWeight.SemiBold)
-                        Text("Manual renewal • 12 months")
+                        Text("Monthly", fontWeight = FontWeight.SemiBold)
+                        Text("Manual renewal • 1 month")
                     }
-                    Text("$0.22", fontWeight = FontWeight.Bold)
+                    Text("₦100", fontWeight = FontWeight.Bold)
                 }
             }
             Card {
@@ -192,7 +194,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text("Lifetime", fontWeight = FontWeight.SemiBold)
                         Text("One payment • no renewal")
                     }
-                    Text("$12.19", fontWeight = FontWeight.Bold)
+                    Text("$2.18", fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -220,7 +222,8 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                             Prefs[Prefs.PAYMENT_CHECKOUT_URL] = pendingCheckoutUrl
                             Prefs[Prefs.PAYMENT_RECOVERY_CODE] = newRecoveryCode
                             Prefs[Prefs.PAYMENT_EMAIL] = email.trim()
-                            showRecoveryCode = true
+                            showRecoveryCode = false
+                            showCheckout = true
                         } catch (error: Exception) {
                             message = error.message ?: "Could not start payment."
                         } finally {
@@ -325,7 +328,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
             if (message.isNotBlank()) {
                 Text(message, color = MaterialTheme.colorScheme.primary)
             }
-            Text("Yearly access renews manually. Your recovery code is stored in AXION's encrypted on-device preferences and should also be saved somewhere safe.")
+            Text("Monthly access lasts one month and can be renewed manually. Your recovery code is stored in AXION's encrypted on-device preferences; save it somewhere safe after payment is confirmed.")
         }
     }
 
@@ -410,10 +413,9 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 TextButton(onClick = {
                     clipboard.setText(AnnotatedString(newRecoveryCode))
                     showRecoveryCode = false
-                    openCheckout()
                 }) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null)
-                    Text(" Copy code & continue")
+                    Text(" Copy code")
                 }
             },
             dismissButton = {

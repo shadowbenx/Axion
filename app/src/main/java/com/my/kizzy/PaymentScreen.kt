@@ -256,13 +256,13 @@ internal fun PaymentScreen(onBackPressed: () -> Unit) {
                 FilterChip(
                     selected = region == "international",
                     onClick = { region = "international" },
-                    label = { Text("International · $1.00") },
+                    label = { Text("International · \$1.00") },
                     enabled = !busy
                 )
             }
             Text(
                 if (region == "ng") "Temporary testing price: ₦100. Release price will be ₦1,000."
-                else "$1.00 is charged as its agreed NGN equivalent of ₦1,367."
+                else "\$1.00 is charged as its agreed NGN equivalent of ₦1,367."
             )
             Button(
                 onClick = {

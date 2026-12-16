@@ -52,17 +52,17 @@ Deno.serve(async (req: Request) => {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const plan = body.plan;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return reply(400,{error:"Enter a valid email address"});
-    if (!["yearly","lifetime"].includes(plan)) return reply(400,{error:"Invalid plan"});
-    const amount = plan === "yearly" ? 72705 : 1704501;
+    if (!["monthly","lifetime"].includes(plan)) return reply(400,{error:"Invalid plan"});
+    const amount = plan === "monthly" ? 10000 : 305000;
     const reference = `axion_${randomHex(16)}`;
     const recoveryCode = randomHex(24).toUpperCase().match(/.{1,6}/g)!.join("-");
     const recoveryHash = await sha256(recoveryCode);
+    await rpc("axion_create_pending_purchase", {
+      p_reference:reference,p_plan:plan,p_amount_kobo:amount,p_recovery_hash:recoveryHash
+    });
     const checkout = await paystack("/transaction/initialize", {
       method:"POST",
       body:JSON.stringify({email,amount,currency:"NGN",reference,metadata:{app:"AXION",plan},callback_url:"https://axion.site.je/payment-return"})
-    });
-    await rpc("axion_create_pending_purchase", {
-      p_reference:reference,p_plan:plan,p_amount_kobo:amount,p_recovery_hash:recoveryHash
     });
     return reply(200,{authorization_url:checkout.authorization_url,reference,recovery_code:recoveryCode,plan,amount_kobo:amount,currency:"NGN"});
   } catch (e) {

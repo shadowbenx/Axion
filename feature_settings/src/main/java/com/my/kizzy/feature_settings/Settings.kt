@@ -318,7 +318,8 @@ fun SettingsDrawerPreview() {
             navigateToLanguages = {},
             navigateToAbout = {},
             navigateToRpcSettings = {},
-            navigateToLogsScreen = {}
+            navigateToLogsScreen = {},
+            navigateToPremium = {}
         )
     }
 }

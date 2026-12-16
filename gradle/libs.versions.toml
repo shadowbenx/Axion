@@ -30,6 +30,7 @@ espresso-core = "3.6.1"
 javax = "1"
 kotlinx-serialization-json = "1.6.3"
 play-services-ads = "24.0.0"
+unity-ads = "4.22.0"
 
 [libraries]
 
@@ -82,6 +83,7 @@ ktor-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
 
 # Third-party libraries
 play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "play-services-ads" }
+unity-ads = { module = "com.unity3d.ads:unity-ads", version.ref = "unity-ads" }
 blankj-utilcodex = { module = "com.blankj:utilcodex", version.ref = "blankj-utilcodex" }
 crashx = { module = "com.github.TutorialsAndroid:crashx", version.ref = "crashx" }
 mmkv = { module = "com.tencent:mmkv", version.ref = "mmkv" }

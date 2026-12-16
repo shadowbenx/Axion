@@ -182,7 +182,7 @@ private fun RecapContent(r: WeeklyRecap, period: RecapPeriod, onShare: () -> Uni
     ) {
         Column(Modifier.padding(22.dp)) {
             Text(
-                if (period == RecapPeriod.DAILY) "TODAY" else if (period == RecapPeriod.WEEKLY) "LAST 7 DAYS" else "LAST 30 DAYS",
+                if (period == RecapPeriod.DAILY) "TODAY" else "LAST 7 DAYS",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -322,7 +322,7 @@ private fun shareRecap(context: Context, recap: WeeklyRecap, period: RecapPeriod
 
     drawText("axion", 92f, 145f, 54f, accent, true)
     drawText("${period.label.uppercase()} SCREEN-TIME RECAP", 92f, 215f, 27f, muted, true)
-    drawText(if (period == RecapPeriod.DAILY) "TODAY" else if (period == RecapPeriod.WEEKLY) "LAST 7 DAYS" else "LAST 30 DAYS", 92f, 320f, 25f, muted, true)
+    drawText(if (period == RecapPeriod.DAILY) "TODAY" else "LAST 7 DAYS", 92f, 320f, 25f, muted, true)
     drawText(UsageRecap.formatDuration(recap.totalMillis), 92f, 405f, 76f, white, true)
     drawText("Daily average  •  ${UsageRecap.formatDuration(recap.dailyAverageMillis)}", 92f, 465f, 27f, muted)
 

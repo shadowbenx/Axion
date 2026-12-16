@@ -88,7 +88,7 @@ object UsageRecap {
         }
 
         val top = perApp.entries
-            .filter { it.value > 30L * 60_000L }
+            .filter { it.value >= 30L * 60_000L }
             .sortedByDescending { it.value }
             .map { AppUsage(it.key, labelOf(context, it.key), it.value) }
 
@@ -126,7 +126,7 @@ object UsageRecap {
                 sb.append("${i + 1}. ${a.label} - ${formatDuration(a.millis)}\n")
             }
         }
-        sb.append("\nMade with AXION: https://github.com/shadowbenx/Axion")
+        sb.append("\nMade with AXION: https://axion.site.je")
         return sb.toString()
     }
 }

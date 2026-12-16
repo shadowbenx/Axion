@@ -66,6 +66,11 @@ configurations.all {
         force("org.jetbrains.kotlin:kotlin-stdlib:1.9.23")
         force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.23")
         force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.23")
+        // Keep coroutine metadata compatible with Kotlin 1.9.23 / Compose compiler 1.5.13.
+        // Newer coroutine metadata can crash the older Compose stability inference pass.
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     }
 }
 dependencies {

@@ -1,0 +1,37 @@
+name: AXION Unit Tests (throwaway)
+
+# Runs the repository's existing JVM tests once on the ci/unit-tests branch and prints a summary.
+# Not part of master.
+on:
+  push:
+    branches: [ci/unit-tests]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+      - name: Run existing unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --continue --no-daemon --stacktrace 2>&1 | tee test.log || true
+          grep -E "BUILD (SUCCESSFUL|FAILED)|tests completed|FAILED$" test.log | tail -20 || true
+      - name: Test report summary
+        if: always()
+        run: |
+          echo "=== RESULT FILES ==="
+          find . -path '*test-results*' -name 'TEST-*.xml' | sort
+          echo "=== SUMMARY ==="
+          for f in $(find . -path '*test-results*' -name 'TEST-*.xml' | sort); do
+            grep -E '<testsuite ' "$f" | sed -E 's/.*name="([^"]+)".*tests="([0-9]+)".*skipped="([0-9]+)".*failures="([0-9]+)".*errors="([0-9]+)".*/\1 tests=\2 skipped=\3 failures=\4 errors=\5/'
+            grep -E '<testcase |<failure message' "$f" | sed -E 's/^ +//' | cut -c1-260
+          done

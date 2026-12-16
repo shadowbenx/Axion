@@ -13,6 +13,7 @@
 package com.my.kizzy.feature_about.about
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -118,13 +119,21 @@ fun About(
                     navigateToCredits()
                 }
             }
-            item { 
-                SettingItem(
-                    title = stringResource(id = R.string.version),
-                    description = BuildConfig.VERSION_NAME,
-                    icon = Icons.Outlined.Info
-                ) {
-                }
+            item {
+                Text(
+                    text = "Version ${BuildConfig.VERSION_NAME}",
+                    modifier = Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            item {
+                Text(
+                    text = "© 2026 AXION. All rights reserved.",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

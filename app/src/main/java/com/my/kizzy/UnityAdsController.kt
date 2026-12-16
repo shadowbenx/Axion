@@ -267,7 +267,7 @@ internal object UnityAdsController {
     }
 
     fun preloadRewarded() {
-        if (AxionEntitlement.adFree.value != false) return
+        if (AxionEntitlement.adFree.value == true) return
         if (!initialized) {
             appContext?.let { initialize(it) }
             return
@@ -318,7 +318,7 @@ internal object UnityAdsController {
         onRewardEarned: () -> Unit,
         onUnavailable: () -> Unit
     ) {
-        if (AxionEntitlement.adFree.value != false) {
+        if (AxionEntitlement.adFree.value == true) {
             onRewardEarned()
             return
         }

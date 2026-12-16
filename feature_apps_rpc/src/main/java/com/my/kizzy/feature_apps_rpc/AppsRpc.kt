@@ -185,7 +185,8 @@ fun AppsRPC(
                                     if (isEnabled) {
                                         updateAppEnabled(packageName)
                                     } else {
-                                        onRewardedEnable { updateAppEnabled(packageName) }
+                                        // Selecting an app is free; only enabling the main detection service is rewarded.
+                                        updateAppEnabled(packageName)
                                     }
                                 }
                             )

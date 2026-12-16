@@ -23,6 +23,9 @@ import com.my.kizzy.ui.theme.LocalDynamicColorSwitch
 import com.my.kizzy.ui.theme.SettingsProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -44,6 +47,10 @@ class MainActivity : AppCompatActivity() {
                 AppCompatDelegate.setApplicationLocales(
                     LocaleListCompat.forLanguageTags(getLanguageConfig())
                 )
+        }
+        AxionEntitlement.loadCache(applicationContext)
+        CoroutineScope(Dispatchers.IO).launch {
+            AxionEntitlement.refresh(applicationContext)
         }
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)

@@ -70,6 +70,7 @@ configurations.all {
 }
 dependencies {
     implementation(libs.play.services.ads)
+    implementation(libs.unity.ads)
     implementation (projects.domain)
     implementation (projects.theme)
     implementation (projects.featureStartup)

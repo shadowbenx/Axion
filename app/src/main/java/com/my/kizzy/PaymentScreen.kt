@@ -82,6 +82,14 @@ internal object AxionEntitlement {
     private const val VERIFIED_AT = "verified_at"
     private const val CACHE_MAX_AGE_MS = 7L * 24L * 60L * 60L * 1000L
 
+    fun loadCache(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val token = prefs.getString(TOKEN, null)
+        val lastVerified = prefs.getLong(VERIFIED_AT, 0L)
+        adFree.value = !token.isNullOrBlank() && lastVerified > 0L &&
+            System.currentTimeMillis() - lastVerified <= CACHE_MAX_AGE_MS
+    }
+
     fun saveActive(context: Context, accessToken: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(TOKEN, accessToken)
@@ -208,7 +216,7 @@ internal fun PaymentScreen(onBackPressed: () -> Unit) {
 
             OutlinedTextField(
                 value = code,
-                onValueChange = { code = it.uppercase().filter(Char::isLetterOrDigit).take(12) },
+                onValueChange = { code = it.uppercase().filter { character -> character.isLetterOrDigit() }.take(12) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("12-character email code") },
                 singleLine = true,

@@ -43,7 +43,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Axion"
         tools:targetApi="tiramisu">
-        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3449812173238940~1437919646" />
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3449812173238940~8810970600" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"

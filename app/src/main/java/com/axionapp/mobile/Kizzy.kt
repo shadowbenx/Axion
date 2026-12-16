@@ -15,13 +15,10 @@ package com.axionapp.mobile
 import android.annotation.SuppressLint
 import android.content.Intent
 import androidx.activity.ComponentActivity
-import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,17 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.ui.viewinterop.AndroidView
-import android.app.Activity
-import com.google.android.gms.ads.AdListener
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
-import com.google.android.gms.ads.LoadAdError
 import com.google.accompanist.navigation.animation.AnimatedNavHost
 import com.google.accompanist.navigation.animation.rememberAnimatedNavController
 import com.my.kizzy.domain.model.toVersion
@@ -80,7 +67,6 @@ import com.my.kizzy.preference.Prefs
 import xyz.dead8309.feature_experimental_rpc.ExperimentalRpcScreen
 import xyz.dead8309.feature_experimental_rpc.ExperimentalRpcViewmodel
 import xyz.dead8309.feature_experimental_rpc.apps.ExperimentalRpcAppsScreen
-import kotlinx.coroutines.delay
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalAnimationApi::class)
@@ -91,9 +77,7 @@ internal fun ComponentActivity.Kizzy(
 ) {
     val navController = rememberAnimatedNavController()
 
-    Scaffold(
-        bottomBar = { BannerAdView() }
-    ) { innerPadding ->
+    Scaffold { innerPadding ->
         AnimatedNavHost(
             navController = navController,
             modifier = Modifier.padding(innerPadding),
@@ -168,13 +152,7 @@ internal fun ComponentActivity.Kizzy(
                         navController.navigate(Routes.REMOVE_ADS)
                     },
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned) {
-                            Toast.makeText(
-                                this@Kizzy,
-                                "The ad isn't available right now. Please try again, or choose Remove Ads.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
             }
@@ -189,13 +167,7 @@ internal fun ComponentActivity.Kizzy(
                     state = viewModel.state.collectAsState().value,
                     updateAppEnabled = viewModel::updateAppEnabled,
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned) {
-                            Toast.makeText(
-                                this@Kizzy,
-                                "The ad isn't available right now. Please try again, or choose Remove Ads.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
                     },
                 )
             }
@@ -206,9 +178,7 @@ internal fun ComponentActivity.Kizzy(
                     state = viewModel.uiState.collectAsState().value,
                     onEvent = viewModel::onEvent,
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned) {
-                            Toast.makeText(this@Kizzy, "The ad isn't available right now. Please try again, or choose Remove Ads.", Toast.LENGTH_LONG).show()
-                        }
+                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
             }
@@ -220,9 +190,7 @@ internal fun ComponentActivity.Kizzy(
                     hasNotificationAccess = notificationListenerAccess.value,
                     updateMediaAppEnabled = viewModel::updateMediaAppEnabled,
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned) {
-                            Toast.makeText(this@Kizzy, "The ad isn't available right now. Please try again, or choose Remove Ads.", Toast.LENGTH_LONG).show()
-                        }
+                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
             }
@@ -269,7 +237,10 @@ internal fun ComponentActivity.Kizzy(
                     onEvent = { viewModel.onUiEvent(it) },
                     isSearchBarVisible = viewModel.isSearchBarVisible.value,
                     state = viewModel.state.value,
-                    serviceEnabled = AppUtils.customRpcRunning()
+                    serviceEnabled = AppUtils.customRpcRunning(),
+                    onRewardedEnable = { onRewardEarned ->
+                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
+                    }
                 )
             }
             animatedComposable(Routes.LANGUAGES) {
@@ -335,9 +306,7 @@ internal fun ComponentActivity.Kizzy(
                         navController.navigate(Routes.EXPERIMENTAL_RPC_APPS)
                     },
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned) {
-                            Toast.makeText(this@Kizzy, "The ad isn't available right now. Please try again, or choose Remove Ads.", Toast.LENGTH_LONG).show()
-                        }
+                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
             }
@@ -353,40 +322,3 @@ internal fun ComponentActivity.Kizzy(
     }
 }
 
-@Composable
-private fun BannerAdView() {
-    val activity = LocalContext.current as? Activity ?: return
-    var adFree by remember { mutableStateOf(Prefs.isAdFree()) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            val current = Prefs.isAdFree()
-            if (current != adFree) adFree = current
-            delay(1_000L)
-        }
-    }
-
-    var bannerLoaded by remember(activity, adFree) { mutableStateOf(false) }
-    val banner = remember(activity, adFree) {
-        if (adFree) null else AdView(activity).apply {
-            adUnitId = AdMobController.BANNER_AD_UNIT_ID
-            setAdSize(AdSize.BANNER)
-            adListener = object : AdListener() {
-                override fun onAdLoaded() { bannerLoaded = true }
-                override fun onAdFailedToLoad(error: LoadAdError) { bannerLoaded = false }
-            }
-            loadAd(AdRequest.Builder().build())
-        }
-    }
-
-    DisposableEffect(banner) {
-        onDispose { banner?.destroy() }
-    }
-
-    if (bannerLoaded && banner != null) {
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            factory = { banner }
-        )
-    }
-}

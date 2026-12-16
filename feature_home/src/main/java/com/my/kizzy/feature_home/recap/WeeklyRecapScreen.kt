@@ -342,7 +342,7 @@ private fun shareRecap(context: Context, recap: WeeklyRecap, period: RecapPeriod
         canvas.drawRoundRect(RectF(92f, y + 22f, 92f + barWidth, y + 34f), 6f, 6f, paint)
         y += rowHeight.toFloat()
     }
-    drawText("Generated with axion", 92f, (height - 100).toFloat(), 24f, muted)
+    drawText("axion.site.je", 92f, (height - 100).toFloat(), 24f, muted, true)
 
     val directory = File(context.cacheDir, "shared").apply { mkdirs() }
     val file = File(directory, "axion-recap.png")

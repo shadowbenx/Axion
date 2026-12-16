@@ -112,6 +112,7 @@ fun homeFeaturesProvider(
             title = stringResource(id = R.string.main_consoleRpc),
             icon = R.drawable.ic_console_games,
             route = Routes.CONSOLE_RPC,
+            requiresReward = !Prefs.isAdFree(),
             isChecked = AppUtils.customRpcRunning(),
             onClick = {
                 navigateTo(it)

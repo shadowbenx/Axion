@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
@@ -151,14 +150,6 @@ fun SettingsDrawer(
                         text = stringResource(id = R.string.drawer_subtitle_help),
                         modifier = Modifier
                     )
-                }
-                item {
-                    SettingsItemCard(
-                        title = "axion",
-                        icon = Icons.AutoMirrored.Rounded.HelpOutline
-                    ) {
-                        uriHandler.openUri("https://axion.site.je")
-                    }
                 }
                 item {
                     SettingsItemCard(

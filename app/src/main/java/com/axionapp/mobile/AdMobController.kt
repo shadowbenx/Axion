@@ -13,8 +13,7 @@ import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.my.kizzy.preference.Prefs
 
 internal object AdMobController {
-    const val BANNER_AD_UNIT_ID = "ca-app-pub-3449812173238940/7536424136"
-    private const val REWARDED_AD_UNIT_ID = "ca-app-pub-3449812173238940/4622324482"
+    private const val REWARDED_AD_UNIT_ID = "ca-app-pub-3449812173238940/1503005421"
 
     @Volatile private var rewardedAd: RewardedAd? = null
     @Volatile private var loadingRewarded = false
@@ -61,36 +60,31 @@ internal object AdMobController {
         )
     }
 
-    fun showRewarded(activity: Activity, onRewardEarned: () -> Unit, onUnavailable: () -> Unit) {
+    fun showRewarded(activity: Activity, onRewardEarned: () -> Unit) {
         if (Prefs.isAdFree()) {
             onRewardEarned()
             return
         }
+
         val ad = synchronized(this) { rewardedAd.also { rewardedAd = null } }
         if (ad == null) {
-            onUnavailable()
             preloadRewarded(activity.applicationContext)
             return
         }
+
         var rewardEarned = false
-        var unavailableReported = false
-        fun reportUnavailableOnce() {
-            if (!rewardEarned && !unavailableReported) {
-                unavailableReported = true
-                onUnavailable()
-            }
-        }
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
-                reportUnavailableOnce()
+                // No reward is granted unless the SDK invokes the reward callback.
                 preloadRewarded(activity.applicationContext)
             }
+
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
                 Log.e("AXION-AdMob", "Rewarded ad failed to show: $error")
-                reportUnavailableOnce()
                 preloadRewarded(activity.applicationContext)
             }
         }
+
         ad.show(activity) {
             if (!rewardEarned) {
                 rewardEarned = true

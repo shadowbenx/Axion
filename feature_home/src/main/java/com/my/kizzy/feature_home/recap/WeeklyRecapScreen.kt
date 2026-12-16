@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -58,6 +59,7 @@ import kotlinx.coroutines.withContext
 fun WeeklyRecapScreen(onBackPressed: () -> Unit) {
     val context = LocalContext.current
     var hasAccess by remember { mutableStateOf(UsageRecap.hasUsageAccess(context)) }
+    var selectedDays by remember { mutableStateOf(7) }
 
     // Re-check the permission when the user comes back from the settings screen.
     val owner = context as? LifecycleOwner
@@ -71,16 +73,16 @@ fun WeeklyRecapScreen(onBackPressed: () -> Unit) {
         onDispose { owner?.lifecycle?.removeObserver(observer) }
     }
 
-    val recap by produceState<WeeklyRecap?>(initialValue = null, hasAccess) {
+    val recap by produceState<WeeklyRecap?>(initialValue = null, hasAccess, selectedDays) {
         value = if (hasAccess) {
-            withContext(Dispatchers.Default) { UsageRecap.weekly(context) }
+            withContext(Dispatchers.Default) { UsageRecap.forDays(context, selectedDays) }
         } else null
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Weekly Recap", fontWeight = FontWeight.Bold) },
+                title = { Text("Usage Recap", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -105,11 +107,26 @@ fun WeeklyRecapScreen(onBackPressed: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilterChip(
+                    selected = selectedDays == 1,
+                    onClick = { selectedDays = 1 },
+                    label = { Text("Daily") }
+                )
+                FilterChip(
+                    selected = selectedDays == 7,
+                    onClick = { selectedDays = 7 },
+                    label = { Text("Weekly") }
+                )
+            }
             val r = recap
             when {
                 !hasAccess -> NeedAccessCard(context)
-                r == null -> Text("Loading your week...", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> RecapContent(r, onShare = { shareRecap(context, r) })
+                r == null -> Text(
+                    if (selectedDays == 1) "Loading today's usage..." else "Loading your week...",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                else -> RecapContent(r, selectedDays, onShare = { shareRecap(context, r) })
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -139,7 +156,7 @@ private fun NeedAccessCard(context: Context) {
 }
 
 @Composable
-private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
+private fun RecapContent(r: WeeklyRecap, selectedDays: Int, onShare: () -> Unit) {
     // Hero card
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -148,7 +165,7 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
     ) {
         Column(Modifier.padding(22.dp)) {
             Text(
-                "LAST 7 DAYS",
+                if (selectedDays == 1) "TODAY" else "LAST 7 DAYS",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -160,7 +177,7 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
             Text(
-                "Average ${UsageRecap.formatDuration(r.dailyAverageMillis)} per day",
+                if (selectedDays == 1) "Your total app usage today" else "Average ${UsageRecap.formatDuration(r.dailyAverageMillis)} per day",
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
         }
@@ -173,7 +190,7 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(18.dp)) {
-            Text("Daily screen time", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(if (selectedDays == 1) "Today's screen time" else "Daily screen time", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Spacer(Modifier.height(12.dp))
             val max = (r.days.maxOfOrNull { it.millis } ?: 1L).coerceAtLeast(1L)
             Row(
@@ -230,7 +247,7 @@ private fun RecapContent(r: WeeklyRecap, onShare: () -> Unit) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Top apps", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             if (r.topApps.isEmpty()) {
-                Text("No usage recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Apps used for at least 30 minutes will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val top = (r.topApps.firstOrNull()?.millis ?: 1L).coerceAtLeast(1L)
             r.topApps.forEachIndexed { i, app ->

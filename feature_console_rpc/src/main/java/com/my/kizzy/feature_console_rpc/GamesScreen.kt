@@ -33,7 +33,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -82,6 +84,7 @@ fun GamesScreen(
     state: GamesState,
     serviceEnabled: Boolean,
     isSearchBarVisible: Boolean,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { onRewardEarned -> onRewardEarned() },
 ) {
     var selected by remember {
         mutableStateOf("")
@@ -92,8 +95,13 @@ fun GamesScreen(
         mutableStateOf(serviceEnabled)
     }
     var searchText by remember { mutableStateOf("") }
+    var showEnableConfirmation by remember { mutableStateOf(false) }
 
     val intent = Intent(context, CustomRpcService::class.java)
+    if (!intent.hasExtra("RPC")) {
+        val savedRpc = Prefs[Prefs.LAST_RUN_CONSOLE_RPC, ""]
+        if (savedRpc.isNotEmpty()) intent.putExtra("RPC", savedRpc)
+    }
     Scaffold(
         Modifier.fillMaxSize(),
         topBar = {
@@ -173,40 +181,11 @@ fun GamesScreen(
                             title = stringResource(id = R.string.enable_console_rpc),
                             isChecked = isConsoleRpcRunning
                         ) {
-                            isConsoleRpcRunning = !isConsoleRpcRunning
-                            when (isConsoleRpcRunning) {
-                                true -> {
-                                    if (intent.hasExtra("RPC")) {
-                                        Prefs[Prefs.LAST_RUN_CONSOLE_RPC] =
-                                            intent.getStringExtra("RPC")
-                                        context.stopService(
-                                            Intent(
-                                                context,
-                                                AppDetectionService::class.java
-                                            )
-                                        )
-                                        context.stopService(
-                                            Intent(
-                                                context,
-                                                MediaRpcService::class.java
-                                            )
-                                        )
-                                        context.stopService(
-                                            Intent(
-                                                context,
-                                                ExperimentalRpc::class.java
-                                            )
-                                        )
-                                        context.startService(intent)
-                                    }
-                                }
-
-                                false -> context.stopService(
-                                    Intent(
-                                        context,
-                                        CustomRpcService::class.java
-                                    )
-                                )
+                            if (isConsoleRpcRunning) {
+                                isConsoleRpcRunning = false
+                                context.stopService(Intent(context, CustomRpcService::class.java))
+                            } else {
+                                showEnableConfirmation = true
                             }
                         }
                         LazyColumn {
@@ -238,6 +217,32 @@ fun GamesScreen(
                 }
             }
         }
+    }
+
+    if (showEnableConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showEnableConfirmation = false },
+            title = { Text("Watch an ad to enable Console RPC?") },
+            text = { Text("Console RPC activates only after the rewarded ad grants its reward. Turning it off and selecting a console game are always free.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showEnableConfirmation = false
+                    onRewardedEnable {
+                        if (intent.hasExtra("RPC")) {
+                            Prefs[Prefs.LAST_RUN_CONSOLE_RPC] = intent.getStringExtra("RPC")
+                            context.stopService(Intent(context, AppDetectionService::class.java))
+                            context.stopService(Intent(context, MediaRpcService::class.java))
+                            context.stopService(Intent(context, ExperimentalRpc::class.java))
+                            context.startService(intent)
+                            isConsoleRpcRunning = true
+                        }
+                    }
+                }) { Text("Watch ad") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEnableConfirmation = false }) { Text("Not now") }
+            }
+        )
     }
 }
 

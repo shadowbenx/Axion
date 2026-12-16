@@ -1,7 +1,23 @@
-name: AXION Production APK Test (retry)
+name: AXION Production APK Test
 
 on:
   push:
+    branches:
+      - master
+    paths:
+      - ".github/workflows/axion-production-test.yml"
+      - "gradle/**"
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "app/**"
+      - "feature_*/**"
+      - "core*/**"
+      - "domain/**"
+      - "data/**"
+      - "resources/**"
+      - "buildSrc/**"
+      - "gradle/libs.versions.toml"
+  pull_request:
     branches:
       - master
     paths:
@@ -70,4 +86,4 @@ jobs:
           name: axion-production-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

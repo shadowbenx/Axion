@@ -23,7 +23,6 @@ data class WeeklyRecap(
 enum class RecapPeriod(val label: String, val days: Int) {
     DAILY("Daily", 1),
     WEEKLY("Weekly", 7),
-    MONTHLY("Monthly", 30)
 }
 
 object UsageRecap {
@@ -52,13 +51,13 @@ object UsageRecap {
         return c.timeInMillis
     }
 
-    /** Rolling daily, 7-day, or 30-day recap. Android controls historical data retention. */
+    /** Daily or rolling 7-day recap. Android controls historical data retention. */
     fun forPeriod(context: Context, period: RecapPeriod): WeeklyRecap {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val pm = context.packageManager
         val now = System.currentTimeMillis()
         val dayFormat = SimpleDateFormat(
-            if (period == RecapPeriod.MONTHLY) "d MMM" else "EEE",
+            "EEE",
             Locale.getDefault()
         )
         val perApp = LinkedHashMap<String, Long>()
@@ -89,7 +88,7 @@ object UsageRecap {
         }
 
         val top = perApp.entries
-            .filter { it.value > 0L }
+            .filter { it.value > 30L * 60_000L }
             .sortedByDescending { it.value }
             .map { AppUsage(it.key, labelOf(context, it.key), it.value) }
 

@@ -17,8 +17,8 @@ import com.unity3d.ads.InitializationConfiguration
 import com.unity3d.ads.LoadConfiguration
 import com.unity3d.ads.ShowConfiguration
 import com.unity3d.ads.UnityAds
-import com.unity3d.ads.rewarded.RewardedAd as UnityRewardedAd
-import com.unity3d.ads.rewarded.RewardedShowListener
+import com.unity3d.ads.RewardedAd as UnityRewardedAd
+import com.unity3d.ads.RewardedShowListener
 import com.unity3d.ads.ShowFinishState
 import com.unity3d.ads.UnityAdsError
 import com.unity3d.ads.UnityAdsExperimental
@@ -163,7 +163,7 @@ internal object AdMobController {
 
             if (loadedAd != null) {
                 Log.i(TAG, "Unity rewarded ad loaded")
-                loadedAd.onAdExpired = AdExpiredListener {
+                loadedAd.onAdExpired = AdExpiredListener { _ ->
                     synchronized(this) { if (unityAd === loadedAd) unityAd = null }
                     Log.w(TAG, "Unity rewarded ad expired; reloading")
                     loadUnityAdIfNeeded()

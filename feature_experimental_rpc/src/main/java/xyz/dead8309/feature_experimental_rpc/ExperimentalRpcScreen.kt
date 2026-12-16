@@ -84,6 +84,7 @@ fun ExperimentalRpcScreen(
     hasNotificationAccess: Boolean,
     navigateToAppSelection: () -> Unit,
     onEvent: (UiEvent) -> Unit,
+    onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { it() },
 ) {
     val context = LocalContext.current
     var experimentalRpcRunning by remember { mutableStateOf(AppUtils.experimentalRpcRunning()) }
@@ -144,16 +145,17 @@ fun ExperimentalRpcScreen(
                 isChecked = experimentalRpcRunning,
                 enabled = hasUsageAccess && hasNotificationAccess,
             ) {
-                experimentalRpcRunning = !experimentalRpcRunning
-                when (experimentalRpcRunning) {
-                    true -> {
+                if (experimentalRpcRunning) {
+                    experimentalRpcRunning = false
+                    context.stopService(Intent(context, ExperimentalRpc::class.java))
+                } else {
+                    onRewardedEnable {
+                        experimentalRpcRunning = true
                         context.stopService(Intent(context, AppDetectionService::class.java))
                         context.stopService(Intent(context, CustomRpcService::class.java))
                         context.stopService(Intent(context, MediaRpcService::class.java))
                         context.startService(Intent(context, ExperimentalRpc::class.java))
                     }
-
-                    false -> context.stopService(Intent(context, ExperimentalRpc::class.java))
                 }
             }
             LazyColumn {

@@ -247,7 +247,7 @@ private fun RecapContent(r: WeeklyRecap, selectedDays: Int, onShare: () -> Unit)
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Top apps", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             if (r.topApps.isEmpty()) {
-                Text("Apps used for at least 30 minutes will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Apps used for more than 30 minutes will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val top = (r.topApps.firstOrNull()?.millis ?: 1L).coerceAtLeast(1L)
             r.topApps.forEachIndexed { i, app ->

@@ -187,6 +187,7 @@ internal object AdMobController {
     }
 
     private fun showUnityAd(request: RewardRequest, ad: UnityRewardedAd) {
+        synchronized(this) { if (unityAd === ad) unityAd = null }
         if (!isActive(request)) {
             synchronized(this) { if (unityAd == null) unityAd = ad }
             return
@@ -319,6 +320,7 @@ internal object AdMobController {
     }
 
     private fun showGoogleAd(request: RewardRequest, ad: GoogleRewardedAd) {
+        synchronized(this) { if (googleAd === ad) googleAd = null }
         if (!isActive(request)) return
         try {
             ad.fullScreenContentCallback = object : FullScreenContentCallback() {

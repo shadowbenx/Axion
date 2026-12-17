@@ -20,6 +20,9 @@ import com.my.kizzy.domain.model.logs.LogLevel
 
 class KLogger: Logger {
     private val logs = mutableStateListOf<LogEvent>()
+    private val tokenLikePattern = Regex(
+        """(?i)(?:mfa\\.[A-Za-z0-9_-]{20,}|[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]{20,})"""
+    )
     fun getLogs(): SnapshotStateList<LogEvent> {
         return logs
     }
@@ -49,7 +52,9 @@ class KLogger: Logger {
             if (logs.size >= 300) {
                 logs.removeAt(0)
             }
-            val log = LogEvent(level, tag, event, System.currentTimeMillis())
+            // Redact Discord session-token-shaped strings before they enter the in-app log buffer.
+            val safeEvent = tokenLikePattern.replace(event, "[REDACTED]")
+            val log = LogEvent(level, tag, safeEvent, System.currentTimeMillis())
             logs.add(log)
         }
     }

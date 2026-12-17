@@ -81,7 +81,12 @@ open class DiscordWebSocketImpl(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
-                    logger.e("Gateway", exception.message ?: "WebSocket connection failed")
+                    // Never place exception payloads in user-visible logs; transport errors can
+                    // include request details that should not be exposed alongside session data.
+                    logger.e(
+                        "Gateway",
+                        "Discord Gateway connection failed (${exception.javaClass.simpleName})"
+                    )
                     retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
                 } finally {
                     connected = false

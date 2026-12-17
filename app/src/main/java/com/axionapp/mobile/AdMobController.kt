@@ -81,6 +81,8 @@ internal object AdMobController {
         }
         if (entitlementRefreshInProgress) return
         entitlementRefreshInProgress = true
+        // Initialize SDKs immediately, but hold ad loading until the server check finishes.
+        initializeAdProviders(applicationContext)
 
         // Reconcile saved purchases with the server before initializing/loading ads.
         // This also upgrades older installs that have a recovery code but no access token.
@@ -230,6 +232,10 @@ internal object AdMobController {
     }
 
     fun showRewarded(activity: Activity, onRewardEarned: () -> Unit) {
+        if (entitlementRefreshInProgress) {
+            Toast.makeText(activity, "Checking purchase status. Please try again in a moment.", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (Prefs.isAdFree()) {
             onRewardEarned()
             return
@@ -255,7 +261,7 @@ internal object AdMobController {
     }
 
     private fun loadUnityAdIfNeeded() {
-        if (Prefs.isAdFree() || !unityInitialized) return
+        if (entitlementRefreshInProgress || Prefs.isAdFree() || !unityInitialized) return
         synchronized(this) {
             if (unityLoading || unityAd != null) return
             unityLoading = true
@@ -339,7 +345,7 @@ internal object AdMobController {
 
     private fun loadGoogleAdIfNeeded() {
         val context = appContext ?: return
-        if (Prefs.isAdFree()) return
+        if (entitlementRefreshInProgress || Prefs.isAdFree()) return
         synchronized(this) {
             if (!googleInitialized || googleLoading || googleAd != null) return
             googleLoading = true

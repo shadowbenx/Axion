@@ -21,7 +21,7 @@ import com.my.kizzy.domain.model.logs.LogLevel
 class KLogger: Logger {
     private val logs = mutableStateListOf<LogEvent>()
     private val tokenLikePattern = Regex(
-        """(?i)(?:mfa\\.[A-Za-z0-9_-]{20,}|[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]{20,})"""
+        """(?i)(?:mfa\.[A-Za-z0-9_-]{20,}|[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{20,})"""
     )
     fun getLogs(): SnapshotStateList<LogEvent> {
         return logs

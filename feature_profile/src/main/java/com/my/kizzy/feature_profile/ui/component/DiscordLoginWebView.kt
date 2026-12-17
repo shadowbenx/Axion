@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
+import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.JsResult
 import android.webkit.WebChromeClient
@@ -50,6 +51,11 @@ internal fun DiscordLoginWebView(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
+
+                // Preserve the existing Motorola WebView compatibility workaround.
+                if (Build.MANUFACTURER.equals("motorola", ignoreCase = true)) {
+                    settings.userAgentString = MOTOROLA_COMPAT_USER_AGENT
+                }
 
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
@@ -133,24 +139,30 @@ internal fun DiscordLoginWebView(
 
     DisposableEffect(webViewState.value) {
         val webView = webViewState.value
-        onDispose {
-            webView?.apply {
-                stopLoading()
-                loadUrl("about:blank")
-                clearHistory()
-                removeAllViews()
-                destroy()
-            }
-            webViewState.value = null
+        if (webView == null) {
+            onDispose { }
+        } else {
+            onDispose {
+                webView.apply {
+                    stopLoading()
+                    loadUrl("about:blank")
+                    clearHistory()
+                    removeAllViews()
+                    destroy()
+                }
 
-            // The token has been handed to encrypted app storage; discard the temporary
-            // Discord WebView session so its cookies/local storage are not left behind.
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
-            WebStorage.getInstance().deleteOrigin(DISCORD_ORIGIN)
+                // The token has been handed to encrypted app storage; discard the temporary
+                // Discord WebView session so its cookies/local storage are not left behind.
+                CookieManager.getInstance().removeAllCookies(null)
+                CookieManager.getInstance().flush()
+                WebStorage.getInstance().deleteOrigin(DISCORD_ORIGIN)
+            }
         }
     }
 }
+
+private const val MOTOROLA_COMPAT_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 14; SM-S921U; Build/UP1A.231005.007) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.363"
 
 private fun isTrustedDiscordUrl(value: String): Boolean {
     val uri = Uri.parse(value)

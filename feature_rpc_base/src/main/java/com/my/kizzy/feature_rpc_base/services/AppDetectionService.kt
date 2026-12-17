@@ -74,6 +74,9 @@ class AppDetectionService : Service() {
         foregroundDetector = null
         scope.cancel()
         kizzyRPC.closeRPC()
+        // Logout removes the persisted token before stopping services. Clear each service's
+        // in-memory copies only in that case; ordinary service stops must remain restartable.
+        if (Prefs[Prefs.TOKEN, ""].isEmpty()) kizzyRPC.clearCredentials()
         super.onDestroy()
     }
 

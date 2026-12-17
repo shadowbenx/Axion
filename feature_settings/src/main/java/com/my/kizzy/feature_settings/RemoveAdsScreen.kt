@@ -83,11 +83,14 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     }
 
     fun restore() {
-        if (loading || token.isBlank()) return
+        if (loading || code.length != 12 || reference.isBlank()) return
         scope.launch {
             loading = true
             try {
-                val result = AxionPaymentApi.restore(email.trim().lowercase(), token)
+                val codeResult = AxionPaymentApi.verifyPaymentCode(email.trim().lowercase(), reference.trim(), code.trim())
+                val restoreToken = codeResult.optString("verification_token")
+                if (!codeResult.optBoolean("success") || restoreToken.isBlank()) error("That code is invalid, expired, or already used. Request a new one.")
+                val result = AxionPaymentApi.restore(email.trim().lowercase(), restoreToken)
                 if (!result.optBoolean("success")) error("No active purchase was found for this email.")
                 apply(result)
                 message = "Your existing ad-free purchase has been restored."
@@ -158,11 +161,9 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 if (codeSent) {
                     OutlinedTextField(value = code, onValueChange = { code = it.uppercase().filter(Char::isLetterOrDigit).take(12) }, modifier = Modifier.fillMaxWidth(), label = { Text("12-character code from your email") }, singleLine = true)
                     Button(onClick = ::verifyPayment, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 12) { Text(if (loading) "Verifying…" else "Verify payment") }
+                    OutlinedButton(onClick = ::restore, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 12) { Text("Restore existing purchase") }
                 }
             }
-            Text("Restore an existing purchase", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("Enter your purchase email and original Paystack reference above, request a fresh verification code, then restore access.")
-            OutlinedButton(onClick = ::restore, modifier = Modifier.fillMaxWidth(), enabled = !loading && token.isNotBlank()) { Text("Restore ad-free access") }
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Contact AXION", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)

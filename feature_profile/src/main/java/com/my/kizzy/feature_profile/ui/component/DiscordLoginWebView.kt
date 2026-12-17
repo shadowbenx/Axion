@@ -1,3 +1,15 @@
+/*
+ *
+ *  ******************************************************************
+ *  *  * Copyright (C) 2022
+ *  *  * DiscordLoginWebView.kt is part of Kizzy
+ *  *  *  and can not be copied and/or distributed without the express
+ *  *  *  permission of yzziK(Vaibhav)
+ *  *  *****************************************************************
+ *
+ *
+ */
+
 package com.my.kizzy.feature_profile.ui.component
 
 import android.annotation.SuppressLint
@@ -145,7 +157,7 @@ internal fun DiscordLoginWebView(
             onDispose {
                 webView.apply {
                     stopLoading()
-                    loadUrl("about:blank")
+                    clearCache(true)
                     clearHistory()
                     removeAllViews()
                     destroy()
@@ -153,8 +165,9 @@ internal fun DiscordLoginWebView(
 
                 // The token has been handed to encrypted app storage; discard the temporary
                 // Discord WebView session so its cookies/local storage are not left behind.
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
+                CookieManager.getInstance().removeAllCookies {
+                    CookieManager.getInstance().flush()
+                }
                 WebStorage.getInstance().deleteOrigin(DISCORD_ORIGIN)
             }
         }

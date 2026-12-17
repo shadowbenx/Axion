@@ -152,7 +152,7 @@ internal fun ComponentActivity.Kizzy(
                         navController.navigate(Routes.REMOVE_ADS)
                     },
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
+                        RewardedAdsController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
             }
@@ -167,7 +167,7 @@ internal fun ComponentActivity.Kizzy(
                     state = viewModel.state.collectAsState().value,
                     updateAppEnabled = viewModel::updateAppEnabled,
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
+                        RewardedAdsController.showRewarded(this@Kizzy, onRewardEarned)
                     },
                 )
             }
@@ -178,7 +178,7 @@ internal fun ComponentActivity.Kizzy(
                     state = viewModel.uiState.collectAsState().value,
                     onEvent = viewModel::onEvent,
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
+                        RewardedAdsController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
             }
@@ -190,7 +190,7 @@ internal fun ComponentActivity.Kizzy(
                     hasNotificationAccess = notificationListenerAccess.value,
                     updateMediaAppEnabled = viewModel::updateMediaAppEnabled,
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
+                        RewardedAdsController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
             }
@@ -239,7 +239,7 @@ internal fun ComponentActivity.Kizzy(
                     state = viewModel.state.value,
                     serviceEnabled = AppUtils.customRpcRunning(),
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
+                        RewardedAdsController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
             }
@@ -306,7 +306,7 @@ internal fun ComponentActivity.Kizzy(
                         navController.navigate(Routes.EXPERIMENTAL_RPC_APPS)
                     },
                     onRewardedEnable = { onRewardEarned ->
-                        AdMobController.showRewarded(this@Kizzy, onRewardEarned)
+                        RewardedAdsController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
             }

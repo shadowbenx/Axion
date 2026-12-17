@@ -25,9 +25,9 @@ import java.time.Instant
 /**
  * Rewarded-ad coordinator backed by LevelPlay mediation.
  *
- * Unity Ads is installed as the primary mediated network. AppLovin is also
- * included as a second adapter so it can be enabled as a fallback in the
- * LevelPlay dashboard. A reward is granted only from onAdRewarded.
+ * Unity Ads is the only configured ad network through LevelPlay. There is no
+ * cross-network fallback until another provider is deliberately selected and
+ * configured in the LevelPlay dashboard. A reward is granted only from onAdRewarded.
  */
 internal object RewardedAdsController {
     private const val TAG = "AXION-Ads"

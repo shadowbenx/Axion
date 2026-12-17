@@ -1,22 +1,12 @@
-name: AXION Production APK Test (retry)
+name: AXION Production Release APK
+
+# Builds a production-signed release APK for this pull request. The certificate
+# fingerprint must match the existing installed AXION app exactly.
+concurrency:
+  group: axion-pr-apk-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - ".github/workflows/axion-production-test.yml"
-      - "gradle/**"
-      - "**/*.gradle"
-      - "**/*.gradle.kts"
-      - "app/**"
-      - "feature_*/**"
-      - "core*/**"
-      - "domain/**"
-      - "data/**"
-      - "resources/**"
-      - "buildSrc/**"
-      - "gradle/libs.versions.toml"
   pull_request:
     paths:
       - ".github/workflows/axion-production-test.yml"
@@ -70,13 +60,18 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature
+      - name: Verify production APK identity and signing certificate
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          test -n "$APKSIGNER"
-          "$APKSIGNER" verify --verbose "$APK"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          BADGING="$("$BT/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -F "name='com.axionapp.mobile'"
+          CERT="$("$BT/apksigner" verify --print-certs "$APK")"
+          echo "$CERT"
+          echo "$CERT" | grep -Eiq 'ea1c1887e2284a84b1f84f05837c8b5d7d5186a7f8f9910339437d9e31cad992'
+          "$BT/apksigner" verify --verbose "$APK"
 
       - name: Upload production APK
         uses: actions/upload-artifact@v4

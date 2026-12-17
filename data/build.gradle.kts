@@ -26,8 +26,6 @@ dependencies {
     implementation (projects.common.resources)
     implementation (projects.gateway)
     implementation (libs.blankj.utilcodex)
-    // Hilt 2.57+ uses the unshaded Kotlin metadata library; align it with Kotlin 2.3 for KAPT.
-    kapt("org.jetbrains.kotlin:kotlin-metadata-jvm:2.3.0")
     testImplementation(libs.junit)
 }
 

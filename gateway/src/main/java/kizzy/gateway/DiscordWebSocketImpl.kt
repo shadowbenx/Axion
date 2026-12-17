@@ -24,7 +24,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 
 open class DiscordWebSocketImpl(
-    private val token: String,
+    private var token: String,
     private val logger: Logger = NoOpLogger
 ) : DiscordWebSocket {
     private val gatewayUrl = "wss://gateway.discord.gg/?v=10&encoding=json"
@@ -205,6 +205,11 @@ open class DiscordWebSocketImpl(
             val payload = json.encodeToString(OutgoingPayload(op = op, d = d))
             websocket?.send(Frame.Text(payload))
         }
+    }
+
+    override fun clearCredentials() {
+        token = ""
+        close()
     }
 
     override fun close() {

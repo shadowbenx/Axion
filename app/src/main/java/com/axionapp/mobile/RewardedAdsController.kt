@@ -57,9 +57,8 @@ internal object RewardedAdsController {
         appContext = applicationContext
 
         val savedAccessToken = Prefs[Prefs.ACCESS_TOKEN, ""]
-        val recoveryCode = Prefs[Prefs.PAYMENT_RECOVERY_CODE, ""]
 
-        if (savedAccessToken.isBlank() && recoveryCode.isBlank()) {
+        if (savedAccessToken.isBlank()) {
             // A local flag is only a cache, never proof of purchase.
             Prefs[Prefs.AD_FREE_LIFETIME] = false
             Prefs[Prefs.AD_FREE_UNTIL] = 0L
@@ -74,29 +73,6 @@ internal object RewardedAdsController {
         Thread {
             var accessToken = savedAccessToken
             try {
-                if (accessToken.isBlank() && recoveryCode.isNotBlank()) {
-                    try {
-                        val restored = postEntitlementFunction(
-                            "axion-payment-restore",
-                            JSONObject().put("recovery_code", recoveryCode)
-                        )
-                        if (restored.optBoolean("success")) {
-                            accessToken = restored.optString("access_token")
-                            if (accessToken.isNotBlank()) {
-                                Prefs[Prefs.ACCESS_TOKEN] = accessToken
-                            }
-                            applyServerEntitlement(restored)
-                        }
-                    } catch (restoreError: Exception) {
-                        if (restoreError.message?.contains("HTTP 404") == true) {
-                            Prefs[Prefs.AD_FREE_LIFETIME] = false
-                            Prefs[Prefs.AD_FREE_UNTIL] = 0L
-                        } else {
-                            throw restoreError
-                        }
-                    }
-                }
-
                 if (accessToken.isNotBlank()) {
                     val status = postEntitlementFunction(
                         "axion-entitlement-status",

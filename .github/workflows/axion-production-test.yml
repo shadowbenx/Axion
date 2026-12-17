@@ -1,22 +1,12 @@
-name: AXION Production APK Test (retry)
+name: AXION Production APK Test
+
+# Pull-request validation only. The production build.yml workflow is the
+# single build triggered on master, avoiding duplicate Gradle downloads.
+concurrency:
+  group: axion-pr-apk-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - ".github/workflows/axion-production-test.yml"
-      - "gradle/**"
-      - "**/*.gradle"
-      - "**/*.gradle.kts"
-      - "app/**"
-      - "feature_*/**"
-      - "core*/**"
-      - "domain/**"
-      - "data/**"
-      - "resources/**"
-      - "buildSrc/**"
-      - "gradle/libs.versions.toml"
   pull_request:
     paths:
       - ".github/workflows/axion-production-test.yml"

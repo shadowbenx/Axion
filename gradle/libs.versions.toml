@@ -2,7 +2,7 @@
 # Production test build 1.1.5 (versionCode 22)
 # project level
 gradle = "8.13.2"
-kotlin = "2.3.0"
+kotlin = "2.2.0"
 version-name = "1.1.5"
 version-code = "22"
 

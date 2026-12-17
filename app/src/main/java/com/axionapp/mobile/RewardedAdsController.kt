@@ -333,7 +333,11 @@ internal object RewardedAdsController {
             finishRequest(request)
             return
         }
-        if (!ad.isAdReady() || LevelPlayRewardedAd.isPlacementCapped(REWARDED_PLACEMENT)) {
+        if (LevelPlayRewardedAd.isPlacementCapped(REWARDED_PLACEMENT)) {
+            showNoAdMessage(request, "This rewarded-ad placement has reached its limit. Please try again later.")
+            return
+        }
+        if (!ad.isAdReady()) {
             loadRewardedIfNeeded()
             return
         }

@@ -65,14 +65,14 @@ jobs:
           echo "$CERT" | grep -Eiq 'ea1c1887e2284a84b1f84f05837c8b5d7d5186a7f8f9910339437d9e31cad992'
           mkdir -p release
           cp "$APK" release/AXION-1.1.5-production.apk
-          "$BT/apksigner" verify --verbose release/AXION-1.1.4-production.apk
+          "$BT/apksigner" verify --verbose release/AXION-1.1.5-production.apk
 
       - name: Upload production release
         uses: actions/upload-artifact@v4
         with:
           name: AXION-1.1.5-PRODUCTION
           path: |
-            release/AXION-1.1.4-production.apk
+            release/AXION-1.1.5-production.apk
             app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 

@@ -200,55 +200,57 @@ private fun RecapContent(r: WeeklyRecap, period: RecapPeriod, onShare: () -> Uni
         }
     }
 
-    // Daily bars
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(18.dp)) {
-            Text(if (period == RecapPeriod.DAILY) "Today's app usage" else "Daily screen time", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Spacer(Modifier.height(12.dp))
-            val max = (r.days.maxOfOrNull { it.millis } ?: 1L).coerceAtLeast(1L)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(150.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                r.days.forEachIndexed { i, d ->
-                    val isToday = i == r.days.lastIndex
-                    val fraction = (d.millis.toFloat() / max.toFloat()).coerceIn(0.04f, 1f)
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Bottom,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                    ) {
-                        Text(
-                            UsageRecap.formatDuration(d.millis),
-                            fontSize = 9.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Box(
-                            Modifier
-                                .width(if (r.days.size > 10) 6.dp else 22.dp)
-                                .height((100 * fraction).dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    if (isToday) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                )
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            d.dayLabel,
-                            fontSize = 11.sp,
-                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
-                        )
+    // Weekly chart only; daily recap stays focused on the app list.
+    if (period == RecapPeriod.WEEKLY) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text(if (period == RecapPeriod.DAILY) "Today's app usage" else "Daily screen time", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(Modifier.height(12.dp))
+                val max = (r.days.maxOfOrNull { it.millis } ?: 1L).coerceAtLeast(1L)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(150.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    r.days.forEachIndexed { i, d ->
+                        val isToday = i == r.days.lastIndex
+                        val fraction = (d.millis.toFloat() / max.toFloat()).coerceIn(0.04f, 1f)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Bottom,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        ) {
+                            Text(
+                                UsageRecap.formatDuration(d.millis),
+                                fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Box(
+                                Modifier
+                                    .width(if (r.days.size > 10) 6.dp else 22.dp)
+                                    .height((100 * fraction).dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        if (isToday) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                    )
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                d.dayLabel,
+                                fontSize = 11.sp,
+                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
                     }
                 }
             }
@@ -297,65 +299,67 @@ private fun RecapContent(r: WeeklyRecap, period: RecapPeriod, onShare: () -> Uni
 }
 
 private fun shareRecap(context: Context, recap: WeeklyRecap, period: RecapPeriod) {
-    val width = 1080
-    val rowHeight = 92
-    val height = 900 + recap.topApps.size * rowHeight
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val document = android.graphics.pdf.PdfDocument()
+    val pageWidth = 612
+    val pageHeight = 792
+    val rowsPerPage = 7
+    val pageCount = maxOf(1, (recap.topApps.size + rowsPerPage - 1) / rowsPerPage)
     val background = android.graphics.Color.rgb(13, 10, 23)
     val panel = android.graphics.Color.rgb(29, 23, 45)
     val white = android.graphics.Color.rgb(250, 248, 255)
     val muted = android.graphics.Color.rgb(183, 173, 204)
     val accent = android.graphics.Color.rgb(167, 139, 250)
-    canvas.drawColor(background)
 
-    paint.color = panel
-    canvas.drawRoundRect(RectF(48f, 48f, 1032f, height - 48f), 42f, 42f, paint)
-
-    fun drawText(value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false) {
+    fun drawText(canvas: Canvas, paint: Paint, value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false) {
         paint.color = color
         paint.textSize = size
         paint.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
         canvas.drawText(value, x, y, paint)
     }
 
-    drawText("axion", 92f, 145f, 54f, accent, true)
-    drawText("${period.label.uppercase()} SCREEN-TIME RECAP", 92f, 215f, 27f, muted, true)
-    drawText(if (period == RecapPeriod.DAILY) "TODAY" else "LAST 7 DAYS", 92f, 320f, 25f, muted, true)
-    drawText(UsageRecap.formatDuration(recap.totalMillis), 92f, 405f, 76f, white, true)
-    drawText("Daily average  •  ${UsageRecap.formatDuration(recap.dailyAverageMillis)}", 92f, 465f, 27f, muted)
+    for (pageIndex in 0 until pageCount) {
+        val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create())
+        val canvas = page.canvas
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        canvas.drawColor(background)
+        paint.color = panel
+        canvas.drawRoundRect(RectF(24f, 24f, 588f, 768f), 22f, 22f, paint)
+        drawText(canvas, paint, "AXION", 54f, 82f, 30f, accent, true)
+        drawText(canvas, "${period.label.uppercase()} SCREEN-TIME RECAP", 54f, 112f, 13f, muted, true)
+        drawText(canvas, if (period == RecapPeriod.DAILY) "TODAY" else "LAST 7 DAYS", 54f, 180f, 13f, muted, true)
+        drawText(canvas, UsageRecap.formatDuration(recap.totalMillis), 54f, 238f, 42f, white, true)
+        drawText(canvas, "Daily average  •  ${UsageRecap.formatDuration(recap.dailyAverageMillis)}", 54f, 270f, 14f, muted)
+        drawText(canvas, "APP USAGE", 54f, 330f, 14f, muted, true)
 
-    paint.color = accent
-    canvas.drawRoundRect(RectF(92f, 515f, 988f, 520f), 3f, 3f, paint)
-    drawText("APP USAGE", 92f, 590f, 27f, muted, true)
-
-    var y = 675f
-    recap.topApps.forEachIndexed { index, app ->
-        drawText("${index + 1}. ${app.label.take(34)}", 92f, y, 29f, white, true)
-        drawText(UsageRecap.formatDuration(app.millis), 760f, y, 27f, accent, true)
-        val barWidth = (app.millis.toFloat() / (recap.topApps.maxOfOrNull { it.millis } ?: 1L).coerceAtLeast(1L) * 896f)
-            .coerceIn(0f, 896f)
-        paint.color = android.graphics.Color.rgb(65, 53, 88)
-        canvas.drawRoundRect(RectF(92f, y + 22f, 988f, y + 34f), 6f, 6f, paint)
-        paint.color = accent
-        canvas.drawRoundRect(RectF(92f, y + 22f, 92f + barWidth, y + 34f), 6f, 6f, paint)
-        y += rowHeight.toFloat()
+        val first = pageIndex * rowsPerPage
+        val last = minOf(first + rowsPerPage, recap.topApps.size)
+        var y = 380f
+        for (index in first until last) {
+            val app = recap.topApps[index]
+            drawText(canvas, "${index + 1}. ${app.label.take(28)}", 54f, y, 15f, white, true)
+            drawText(canvas, UsageRecap.formatDuration(app.millis), 460f, y, 14f, accent, true)
+            val ratio = app.millis.toFloat() / (recap.topApps.firstOrNull()?.millis ?: 1L).coerceAtLeast(1L)
+            paint.color = android.graphics.Color.rgb(65, 53, 88)
+            canvas.drawRoundRect(RectF(54f, y + 10f, 558f, y + 17f), 4f, 4f, paint)
+            paint.color = accent
+            canvas.drawRoundRect(RectF(54f, y + 10f, 54f + 504f * ratio.coerceIn(0f, 1f), y + 17f), 4f, 4f, paint)
+            y += 48f
+        }
+        drawText(canvas, "axion.site.je  •  © 2026 AXION", 54f, 735f, 11f, muted)
+        document.finishPage(page)
     }
-    drawText("axion.site.je", 92f, (height - 100).toFloat(), 24f, muted, true)
 
     val directory = File(context.cacheDir, "shared").apply { mkdirs() }
-    val file = File(directory, "axion-recap.png")
-    FileOutputStream(file).use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output) }
-    bitmap.recycle()
+    val file = File(directory, "axion-recap.pdf")
+    FileOutputStream(file).use { document.writeTo(it) }
+    document.close()
 
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
     val send = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
+        type = "application/pdf"
         putExtra(Intent.EXTRA_SUBJECT, "My AXION ${period.label.lowercase()} recap")
-        putExtra(Intent.EXTRA_TEXT, UsageRecap.shareText(recap, period))
         putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newUri(context.contentResolver, "AXION weekly recap", uri)
+        clipData = ClipData.newUri(context.contentResolver, "AXION recap PDF", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(send, "Share recap").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

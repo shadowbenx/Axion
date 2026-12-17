@@ -132,9 +132,6 @@ class MediaRpcService : Service() {
                 if (playingMedia.name.isBlank()) {
                     logger.d("MediaRPC", "Updating RPC with empty data, stopping RPC")
                     kizzyRPC.closeRPC()
-        // Logout removes the persisted token before stopping services. Clear each service's
-        // in-memory copies only in that case; ordinary service stops must remain restartable.
-        if (Prefs[Prefs.TOKEN, ""].isEmpty()) kizzyRPC.clearCredentials()
                 }
                 kizzyRPC.updateRPC(playingMedia, enableTimestamps)
             }
@@ -242,6 +239,9 @@ class MediaRpcService : Service() {
         currentMediaController?.unregisterCallback(mediaControllerCallback)
         scope.cancel()
         kizzyRPC.closeRPC()
+        // Logout removes the persisted token before stopping services. Clear each service's
+        // in-memory copies only in that case; ordinary service stops must remain restartable.
+        if (Prefs[Prefs.TOKEN, ""].isEmpty()) kizzyRPC.clearCredentials()
         wakeLock?.let {
             if (it.isHeld) it.release()
         }

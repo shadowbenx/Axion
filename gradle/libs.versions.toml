@@ -113,3 +113,5 @@ kotlin-compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.
 [bundles]
 network-ktor = ["ktor-core", "ktor-client-cio", "ktor-kotlinx-serialization"]
 
+
+# Rebuild trigger: validate Kotlin 2.1 Compose compiler and restored preview dependencies.

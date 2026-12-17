@@ -26,7 +26,7 @@ Deno.serve(async(req:Request)=>{
    item=Array.isArray(rows)?rows[0]:null;
    entitlementEmail=item?.customer_email||"";
   }else{
-   if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>254||! /^[a-f0-9]{64}$/.test(verificationToken)){
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||! /^[a-f0-9]{64}$/.test(verificationToken)){
     return out(400,{error:"Verify the purchase email before restoring access."});
    }
    if(!await limited(req,email,"restore_email",5,3600))return out(429,{error:"Too many email recovery attempts. Try again later."});

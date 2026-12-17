@@ -39,7 +39,8 @@ private const val EXTRACT_TOKEN_JS = """
         try {
             var raw = window.localStorage.getItem('token');
             if (!raw) return;
-            var token = JSON.parse(raw);
+            var token;
+            try { token = JSON.parse(raw); } catch (_) { token = raw; }
             if (typeof token === 'string') window.alert(token);
         } catch (_) {}
     })();
@@ -127,19 +128,24 @@ internal fun DiscordLoginWebView(
                         message: String,
                         result: JsResult
                     ): Boolean {
-                        val validToken = isTrustedDiscordUrl(url) &&
-                            message.length in 30..512 &&
-                            Regex(TOKEN_PATTERN).matches(message)
+                        if (!isTrustedDiscordUrl(url)) {
+                            result.cancel()
+                            return true
+                        }
 
+                        val validToken = message.length in 30..512 &&
+                            Regex(TOKEN_PATTERN).matches(message)
                         if (validToken && !tokenDelivered) {
                             tokenDelivered = true
                             visibility = View.GONE
                             result.confirm()
                             onLoginCompleted(message)
-                            return true
+                        } else {
+                            // Never show an unexpected alert from the login page; it could
+                            // contain session material even when it fails token validation.
+                            result.cancel()
                         }
-
-                        return super.onJsAlert(view, url, message, result)
+                        return true
                     }
                 }
 

@@ -219,6 +219,8 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         loading = true
                         message = ""
                         try {
+                            verificationToken = ""
+                            verifiedEmail = ""
                             val result = AxionPaymentApi.sendEmailCode(email.trim())
                             emailCodeSent = result.optBoolean("success")
                             message = if (emailCodeSent) "Verification code sent. Check your inbox." else "Could not send the verification code."

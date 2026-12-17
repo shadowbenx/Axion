@@ -1,0 +1,22 @@
+project_id = "bckornaslcedovpameyz"
+
+[functions.axion-payment-initialize]
+verify_jwt = false
+
+[functions.axion-payment-verify]
+verify_jwt = false
+
+[functions.axion-payment-restore]
+verify_jwt = false
+
+[functions.axion-paystack-webhook]
+verify_jwt = false
+
+[functions.axion-entitlement-status]
+verify_jwt = false
+
+[functions.axion-email-verification]
+verify_jwt = false
+
+[functions.axion-refund-request]
+verify_jwt = false

@@ -25,6 +25,9 @@ internal object AxionPaymentApi {
     suspend fun restore(recoveryCode: String): JSONObject =
         post("axion-payment-restore", JSONObject().put("recovery_code", recoveryCode))
 
+    suspend fun restoreByEmail(email: String, verificationToken: String): JSONObject =
+        post("axion-payment-restore", JSONObject().put("email", email).put("verification_token", verificationToken))
+
     suspend fun submitRefundRequest(email: String, reference: String, reason: String): JSONObject =
         post("axion-refund-request", JSONObject().put("email", email).put("reference", reference).put("reason", reason))
 

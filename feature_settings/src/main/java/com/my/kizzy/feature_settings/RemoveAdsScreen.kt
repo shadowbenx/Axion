@@ -233,7 +233,10 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !loading && email.contains("@") && email.contains(".")
-            ) { Text(if (emailCodeSent) "Resend verification code" else "Send email verification code") }
+            ) { Text(if (loading) "Sending…" else if (emailCodeSent) "Resend verification code" else "Send email verification code") }
+            if (!email.contains("@") || !email.contains(".")) {
+                Text("Enter a valid email address to enable email verification.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 
             if (emailCodeSent) {
                 OutlinedTextField(
@@ -264,9 +267,41 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !loading && verificationCode.length == 12
                 ) { Text(if (loading) "Verifying…" else "Verify email") }
+                if (verificationCode.length != 12) {
+                    Text("Enter the full 12-character code from your inbox to continue.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (verifiedEmail == email.trim().lowercase() && verificationToken.isNotBlank()) {
                 Text("Email verified ✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            loading = true
+                            message = ""
+                            try {
+                                val restored = AxionPaymentApi.restoreByEmail(email.trim(), verificationToken)
+                                if (!restored.optBoolean("success")) {
+                                    throw IllegalStateException(restored.optString("error", "No active purchase was found for this email."))
+                                }
+                                applyEntitlement(
+                                    restored.optString("plan", "monthly"),
+                                    restored.optString("expires_at").takeIf { it.isNotBlank() && it != "null" },
+                                    restored.optString("access_token")
+                                )
+                                verificationToken = ""
+                                verifiedEmail = ""
+                                emailCodeSent = false
+                                message = "Your purchase was restored using your verified email."
+                            } catch (error: Exception) {
+                                message = error.message ?: "Could not restore a purchase for this email."
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !loading
+                ) { Text(if (loading) "Checking purchase…" else "Restore purchase using this email") }
             }
 
             Button(
@@ -302,6 +337,9 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 enabled = !loading && email.contains("@") && email.contains(".") && verifiedEmail == email.trim().lowercase() && verificationToken.isNotBlank()
             ) {
                 Text(if (loading) "Please wait…" else "Continue to Paystack")
+            }
+            if (verifiedEmail != email.trim().lowercase() || verificationToken.isBlank()) {
+                Text("Verify the email above before the Paystack button becomes available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             if (pendingCheckoutUrl.isNotBlank() && pendingReference.isNotBlank()) {
@@ -348,6 +386,9 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !loading && recoveryInput.isNotBlank()
             ) { Text("Restore ad-free access") }
+            if (recoveryInput.isBlank()) {
+                Text("Enter the recovery code from your original purchase, or verify your email above to restore without that code.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 
             Spacer(Modifier.height(8.dp))
             Text("Request a refund", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

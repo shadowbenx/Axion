@@ -2,8 +2,8 @@
 # project level
 gradle = "8.13.2"
 kotlin = "1.9.23"
-version-name = "1.1.4"
-version-code = "21"
+version-name = "1.1.5"
+version-code = "22"
 
 # app level
 accompanist = "0.31.0-alpha"

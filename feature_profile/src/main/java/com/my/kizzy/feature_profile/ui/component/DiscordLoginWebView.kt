@@ -55,7 +55,6 @@ internal fun DiscordLoginWebView(
 
     AndroidView(
         factory = { context ->
-            var extractionRequested = false
             var tokenDelivered = false
 
             WebView(context).apply {
@@ -87,13 +86,22 @@ internal fun DiscordLoginWebView(
                     override fun shouldOverrideUrlLoading(
                         view: WebView,
                         request: android.webkit.WebResourceRequest
-                    ): Boolean = !isTrustedDiscordUrl(request.url.toString())
+                    ): Boolean {
+                        val url = request.url.toString()
+                        if (!isTrustedDiscordUrl(url)) return true
+                        requestTokenExtraction(view, url)
+                        return false
+                    }
 
                     @Deprecated("Deprecated in Java")
                     override fun shouldOverrideUrlLoading(
                         view: WebView,
                         url: String
-                    ): Boolean = !isTrustedDiscordUrl(url)
+                    ): Boolean {
+                        if (!isTrustedDiscordUrl(url)) return true
+                        requestTokenExtraction(view, url)
+                        return false
+                    }
 
                     override fun onPageFinished(view: WebView, url: String) {
                         super.onPageFinished(view, url)
@@ -111,11 +119,12 @@ internal fun DiscordLoginWebView(
 
                     private fun requestTokenExtraction(view: WebView, url: String) {
                         val uri = Uri.parse(url)
-                        if (!extractionRequested &&
+                        if (!tokenDelivered &&
                             isTrustedDiscordUrl(url) &&
                             uri.path == "/app"
                         ) {
-                            extractionRequested = true
+                            // The first callback may run before Discord finishes its SPA
+                            // transition; retry on page/history updates until a token arrives.
                             view.evaluateJavascript(EXTRACT_TOKEN_JS, null)
                         }
                     }

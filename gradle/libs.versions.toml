@@ -30,8 +30,9 @@ androidx-test-ext-junit = "1.2.1"
 espresso-core = "3.6.1"
 javax = "1"
 kotlinx-serialization-json = "1.6.3"
-play-services-ads = "24.0.0"
-unity-ads = "4.22.0"
+levelplay = "9.8.0"
+levelplay-unity-adapter = "5.17.0"
+levelplay-applovin-adapter = "5.12.0"
 
 [libraries]
 
@@ -83,8 +84,9 @@ ktor-kotlinx-serialization = { module = "io.ktor:ktor-serialization-kotlinx-json
 ktor-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
 
 # Third-party libraries
-play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "play-services-ads" }
-unity-ads = { module = "com.unity3d.ads:unity-ads", version.ref = "unity-ads" }
+levelplay-mediation = { module = "com.unity3d.ads-mediation:mediation-sdk", version.ref = "levelplay" }
+levelplay-unity-adapter = { module = "com.unity3d.ads-mediation:unityads-adapter", version.ref = "levelplay-unity-adapter" }
+levelplay-applovin-adapter = { module = "com.unity3d.ads-mediation:applovin-adapter", version.ref = "levelplay-applovin-adapter" }
 blankj-utilcodex = { module = "com.blankj:utilcodex", version.ref = "blankj-utilcodex" }
 crashx = { module = "com.github.TutorialsAndroid:crashx", version.ref = "crashx" }
 mmkv = { module = "com.tencent:mmkv", version.ref = "mmkv" }

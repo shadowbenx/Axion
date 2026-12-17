@@ -63,7 +63,6 @@ configurations.all {
 dependencies {
     implementation(libs.levelplay.mediation)
     implementation(libs.levelplay.unity.adapter)
-    implementation(libs.levelplay.applovin.adapter)
     implementation(projects.domain)
     implementation(projects.theme)
     implementation(projects.featureStartup)

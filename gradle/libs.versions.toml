@@ -31,7 +31,6 @@ javax = "1"
 kotlinx-serialization-json = "1.6.3"
 levelplay = "9.8.0"
 levelplay-unity-adapter = "5.17.0"
-levelplay-applovin-adapter = "5.12.0"
 
 [libraries]
 
@@ -85,7 +84,6 @@ ktor-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
 # Third-party libraries
 levelplay-mediation = { module = "com.unity3d.ads-mediation:mediation-sdk", version.ref = "levelplay" }
 levelplay-unity-adapter = { module = "com.unity3d.ads-mediation:unityads-adapter", version.ref = "levelplay-unity-adapter" }
-levelplay-applovin-adapter = { module = "com.unity3d.ads-mediation:applovin-adapter", version.ref = "levelplay-applovin-adapter" }
 blankj-utilcodex = { module = "com.blankj:utilcodex", version.ref = "blankj-utilcodex" }
 crashx = { module = "com.github.TutorialsAndroid:crashx", version.ref = "crashx" }
 mmkv = { module = "com.tencent:mmkv", version.ref = "mmkv" }

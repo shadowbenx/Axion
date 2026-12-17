@@ -21,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.my.kizzy.feature_profile.getUserInfo
 import com.my.kizzy.feature_profile.ui.component.DiscordLoginButton
 import com.my.kizzy.feature_profile.ui.component.DiscordLoginWebView
@@ -56,6 +58,15 @@ fun LoginScreen(
                 .fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
+            Text(
+                text = "Security notice: AXION currently uses your Discord session token (not official Discord OAuth). It is encrypted on this device and used to connect to Discord. Continue only if you understand this.",
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
             when (uiState) {
                 LoginUiState.InitialState -> {}
                 LoginUiState.OnLoginClicked -> {

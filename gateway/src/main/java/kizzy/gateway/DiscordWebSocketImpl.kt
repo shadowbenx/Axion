@@ -24,7 +24,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 
 open class DiscordWebSocketImpl(
-    private val token: String,
+    private var token: String,
     private val logger: Logger = NoOpLogger
 ) : DiscordWebSocket {
     private val gatewayUrl = "wss://gateway.discord.gg/?v=10&encoding=json"
@@ -81,7 +81,12 @@ open class DiscordWebSocketImpl(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
-                    logger.e("Gateway", exception.message ?: "WebSocket connection failed")
+                    // Never place exception payloads in user-visible logs; transport errors can
+                    // include request details that should not be exposed alongside session data.
+                    logger.e(
+                        "Gateway",
+                        "Discord Gateway connection failed (${exception.javaClass.simpleName})"
+                    )
                     retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
                 } finally {
                     connected = false
@@ -200,6 +205,11 @@ open class DiscordWebSocketImpl(
             val payload = json.encodeToString(OutgoingPayload(op = op, d = d))
             websocket?.send(Frame.Text(payload))
         }
+    }
+
+    override fun clearCredentials() {
+        token = ""
+        close()
     }
 
     override fun close() {

@@ -29,6 +29,7 @@ suspend fun getUserInfo(token: String, onInfoSaved: () -> Unit) {
                 Prefs[USER_BIO] = user.bio
                 Prefs[USER_NITRO] = user.premiumType in 1..3
                 close()
+                clearCredentials()
                 onInfoSaved()
             }
         }

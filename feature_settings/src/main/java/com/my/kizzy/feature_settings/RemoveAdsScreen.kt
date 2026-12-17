@@ -185,7 +185,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text("Monthly", fontWeight = FontWeight.SemiBold)
                         Text("Manual renewal • 1 month")
                     }
-                    Text("₦710", fontWeight = FontWeight.Bold)
+                    Text("$0.51 / ₦710", fontWeight = FontWeight.Bold)
                 }
             }
             Card {
@@ -195,7 +195,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text("Lifetime", fontWeight = FontWeight.SemiBold)
                         Text("One payment • no renewal")
                     }
-                    Text("$2.19", fontWeight = FontWeight.Bold)
+                    Text("$2.19 / ₦3,050", fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -331,7 +331,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         try {
                             val restored = AxionPaymentApi.restore(recoveryInput.trim())
                             if (!restored.optBoolean("success")) throw IllegalStateException(restored.optString("error", "Purchase not found."))
-                            val plan = restored.optString("plan", "yearly")
+                            val plan = restored.optString("plan", "monthly")
                             Prefs[Prefs.PAYMENT_RECOVERY_CODE] = recoveryInput.trim()
                             applyEntitlement(
                                 plan,

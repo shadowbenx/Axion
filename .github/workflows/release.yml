@@ -1,7 +1,7 @@
 name: AXION Release
 
 # Run this from the Actions tab: "AXION Release" -> "Run workflow".
-# It builds a signed RELEASE apk, names it AXION-v2.apk, checks it is 30 MB or less,
+# It builds a signed RELEASE apk, names it AXION-v1.1.3.apk, checks it is 30 MB or less,
 # and publishes the matching GitHub release.
 
 on:

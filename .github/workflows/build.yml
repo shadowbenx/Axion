@@ -1,8 +1,7 @@
 name: AXION Build
 
-# Manual builds only. Master updates must not start a build automatically.
-# Rebuild after the Unity Ads nullable-callback fix.
-# Uses production signing only when release signing secrets exist; otherwise
+# Builds on master updates and can also be started manually.
+# Uses production signing when release signing secrets exist; otherwise
 # creates a debug APK with Unity Ads test mode.
 
 concurrency:

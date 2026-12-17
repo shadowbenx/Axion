@@ -58,6 +58,7 @@ internal object AdMobController {
     @Volatile private var googleInitialized = false
     @Volatile private var googleInitializing = false
     @Volatile private var googleLoading = false
+    @Volatile private var entitlementRefreshInProgress = false
 
     private var appContext: Context? = null
     private var unityAd: UnityRewardedAd? = null
@@ -78,6 +79,8 @@ internal object AdMobController {
             initializeAdProviders(applicationContext)
             return
         }
+        if (entitlementRefreshInProgress) return
+        entitlementRefreshInProgress = true
 
         // Reconcile saved purchases with the server before initializing/loading ads.
         // This also upgrades older installs that have a recovery code but no access token.
@@ -85,14 +88,24 @@ internal object AdMobController {
             var accessToken = savedToken
             try {
                 if (accessToken.isBlank() && recoveryCode.isNotBlank()) {
-                    val restored = postEntitlementFunction(
-                        "axion-payment-restore",
-                        JSONObject().put("recovery_code", recoveryCode)
-                    )
-                    if (restored.optBoolean("success")) {
-                        accessToken = restored.optString("access_token")
-                        if (accessToken.isNotBlank()) Prefs[Prefs.ACCESS_TOKEN] = accessToken
-                        applyServerEntitlement(restored)
+                    try {
+                        val restored = postEntitlementFunction(
+                            "axion-payment-restore",
+                            JSONObject().put("recovery_code", recoveryCode)
+                        )
+                        if (restored.optBoolean("success")) {
+                            accessToken = restored.optString("access_token")
+                            if (accessToken.isNotBlank()) Prefs[Prefs.ACCESS_TOKEN] = accessToken
+                            applyServerEntitlement(restored)
+                        }
+                    } catch (restoreError: Exception) {
+                        // A 404 means the saved purchase is expired or has been refunded.
+                        if (restoreError.message?.contains("HTTP 404") == true) {
+                            Prefs[Prefs.AD_FREE_LIFETIME] = false
+                            Prefs[Prefs.AD_FREE_UNTIL] = 0L
+                        } else {
+                            throw restoreError
+                        }
                     }
                 }
 
@@ -105,8 +118,16 @@ internal object AdMobController {
                 }
             } catch (error: Exception) {
                 Log.w(TAG, "Could not refresh ad-free entitlement; keeping last known local state", error)
+            } finally {
+                entitlementRefreshInProgress = false
+                Handler(Looper.getMainLooper()).post {
+                    initializeAdProviders(applicationContext)
+                    if (!Prefs.isAdFree()) {
+                        loadUnityAdIfNeeded()
+                        loadGoogleAdIfNeeded()
+                    }
+                }
             }
-            Handler(Looper.getMainLooper()).post { initializeAdProviders(applicationContext) }
         }.start()
     }
 

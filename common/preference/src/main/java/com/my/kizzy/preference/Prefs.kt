@@ -151,6 +151,7 @@ object Prefs {
     const val PAYMENT_PENDING_REFERENCE = "payment_pending_reference"
     const val PAYMENT_CHECKOUT_URL = "payment_checkout_url"
     const val PAYMENT_RECOVERY_CODE = "payment_recovery_code"
+    const val ACCESS_TOKEN = "axion_entitlement_access_token"
 
     fun isAdFree(): Boolean {
         return get(AD_FREE_LIFETIME, false) || get(AD_FREE_UNTIL, 0L) > System.currentTimeMillis()

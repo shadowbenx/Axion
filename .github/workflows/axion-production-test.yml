@@ -17,6 +17,20 @@ on:
       - "resources/**"
       - "buildSrc/**"
       - "gradle/libs.versions.toml"
+  pull_request:
+    paths:
+      - ".github/workflows/axion-production-test.yml"
+      - "gradle/**"
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "app/**"
+      - "feature_*/**"
+      - "core*/**"
+      - "domain/**"
+      - "data/**"
+      - "resources/**"
+      - "buildSrc/**"
+      - "gradle/libs.versions.toml"
 
 permissions:
   contents: read

@@ -1,8 +1,7 @@
 name: AXION Build
 
-# Manual builds only. Master updates must not start a build automatically.
-# Rebuild after the Unity Ads nullable-callback fix.
-# Uses production signing only when release signing secrets exist; otherwise
+# Builds on master updates and can also be started manually.
+# Uses production signing when release signing secrets exist; otherwise
 # creates a debug APK with Unity Ads test mode.
 
 concurrency:
@@ -64,35 +63,39 @@ jobs:
         run: |
           DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$DEBUG_APK" || { echo "::error::No debug APK was produced"; exit 1; }
-          cp "$DEBUG_APK" axion-v1.1.2.apk
+          cp "$DEBUG_APK" axion-v1.1.3.apk
           RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
           if [ -f "$RELEASE_APK" ]; then
-            cp "$RELEASE_APK" axion-v1.1.2-release.apk
+            cp "$RELEASE_APK" axion-v1.1.3-release.apk
           fi
-          ls -lh axion-v1.1.2*.apk
+          ls -lh axion-v1.1.3*.apk
 
       - name: Upload outputs
         uses: actions/upload-artifact@v4
         with:
-          name: axion-v1.1.2
+          name: axion-v1.1.3
           path: |
-            axion-v1.1.2.apk
-            axion-v1.1.2-release.apk
+            axion-v1.1.3.apk
+            axion-v1.1.3-release.apk
             app/build/outputs/bundle/**/*.aab
           if-no-files-found: error
 
-      - name: Publish log to ci-logs branch
+      - name: Publish logs only to ci-logs branch
         if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/ci
-          echo "signed=${{ steps.sign.outputs.signed }}" > /tmp/ci/info.txt
-          tail -n 300 build.log > /tmp/ci/build-tail.log || true
-          grep -E "^e: |What went wrong|FAILED|error:|Caused by" -A4 build.log | head -200 > /tmp/ci/errors.log || true
+          mkdir -p "$RUNNER_TEMP/axion-ci-logs"
+          echo "signed=${{ steps.sign.outputs.signed }}" > "$RUNNER_TEMP/axion-ci-logs/info.txt"
+          tail -n 300 build.log > "$RUNNER_TEMP/axion-ci-logs/build-tail.log" || true
+          grep -E "^e: |What went wrong|FAILED|error:|Caused by" -A4 build.log | head -200 > "$RUNNER_TEMP/axion-ci-logs/errors.log" || true
+          cd "$RUNNER_TEMP/axion-ci-logs"
+          git init
+          git checkout -b ci-logs
           git config user.name "axion-ci"
           git config user.email "axion-ci@users.noreply.github.com"
-          git checkout --orphan ci-logs
-          git rm -rf . -q
-          cp /tmp/ci/* .
-          git add -A
-          git commit -qm "ci log for run ${{ github.run_id }}"
-          git push -f origin ci-logs
+          git add info.txt build-tail.log errors.log
+          git commit -m "ci log for run ${{ github.run_id }}"
+          gh auth setup-git
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git push --force origin ci-logs

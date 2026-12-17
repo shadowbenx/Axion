@@ -21,14 +21,20 @@ class App: Application() {
         LoggerProvider.init()
         AppUtils.init(this)
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            private var startedActivityCount = 0
+
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-            override fun onActivityStarted(activity: Activity) = Unit
-            override fun onActivityResumed(activity: Activity) {
-                // Re-check server-side entitlements whenever AXION returns to the foreground.
-                AdMobController.initialize(this@App)
+            override fun onActivityStarted(activity: Activity) {
+                // Only check once when the process moves from background to foreground,
+                // not on every Activity resume/navigation event.
+                if (startedActivityCount == 0) AdMobController.initialize(this@App)
+                startedActivityCount++
             }
+            override fun onActivityResumed(activity: Activity) = Unit
             override fun onActivityPaused(activity: Activity) = Unit
-            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) {
+                startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
+            }
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })

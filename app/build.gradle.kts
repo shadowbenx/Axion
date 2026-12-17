@@ -52,15 +52,6 @@ android {
         includeInBundle = true
     }
 }
-// Google Mobile Ads 24.x bundles Kotlin metadata 2.1.0 (in play-services-ads-api), which the
-// project's Kotlin 1.9.23 compiler refuses to load ("binary version of its metadata is 2.1.0,
-// expected version is 1.9.0"). AXION only calls the SDK's Java API, so the metadata version check
-// is skipped for this module only. The Kotlin, Compose compiler and every other dependency stay
-// as they are. Upgrading Kotlin to 2.1+ would remove the need for this flag.
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    kotlinOptions.freeCompilerArgs += "-Xskip-metadata-version-check"
-}
-
 configurations.all {
     resolutionStrategy {
         force("org.jetbrains.kotlin:kotlin-stdlib:1.9.23")
@@ -74,8 +65,9 @@ configurations.all {
     }
 }
 dependencies {
-    implementation(libs.play.services.ads)
-    implementation(libs.unity.ads)
+    implementation(libs.levelplay.mediation)
+    implementation(libs.levelplay.unity.adapter)
+    implementation(libs.levelplay.applovin.adapter)
     implementation (projects.domain)
     implementation (projects.theme)
     implementation (projects.featureStartup)

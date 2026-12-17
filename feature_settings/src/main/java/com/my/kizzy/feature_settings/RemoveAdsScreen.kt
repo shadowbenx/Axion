@@ -126,7 +126,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 Column(Modifier.weight(1f)) { Text("Lifetime", fontWeight = FontWeight.SemiBold); Text("One payment • no renewal") }
                 Text("₦3,050", fontWeight = FontWeight.Bold)
             } }
-            OutlinedTextField(value = email, onValueChange = { email = it; confirmed = false }, modifier = Modifier.fillMaxWidth(), label = { Text("Email for your Paystack receipt") }, singleLine = true)
+            OutlinedTextField(value = email, onValueChange = { email = it; confirmed = false; codeSent = false; code = ""; token = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Email for your Paystack receipt") }, singleLine = true)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
                 Text("I confirm this is the email address I will use at Paystack.")

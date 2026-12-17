@@ -6,7 +6,7 @@ function out(status:number,body:unknown){return new Response(JSON.stringify(body
 async function hash(s:string){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 function randomToken(){const b=new Uint8Array(32);crypto.getRandomValues(b);return [...b].map(x=>x.toString(16).padStart(2,"0")).join("");}
 async function rpc(name:string,args:Record<string,unknown>){const r=await fetch(`${URL0}/rest/v1/rpc/${name}`,{method:"POST",headers:{apikey:KEY,Authorization:`Bearer ${KEY}`,"Content-Type":"application/json"},body:JSON.stringify(args)});const d=await r.json().catch(()=>null);if(!r.ok)throw new Error("Database operation failed");return d;}
-async function limited(req:Request,code:string){const ip=req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";return await rpc("axion_consume_rate_limit",{p_action:"restore",p_key_hash:await hash(ip+":"+code),p_limit:8,p_window_seconds:3600})===true;}
+async function limited(req:Request,key:string,action:string,limit:number,seconds:number){const ip=req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";return await rpc("axion_consume_rate_limit",{p_action:action,p_key_hash:await hash(ip+":"+key),p_limit:limit,p_window_seconds:seconds})===true;}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return out(405,{error:"Method not allowed"});
@@ -20,7 +20,7 @@ Deno.serve(async(req:Request)=>{
   let entitlementEmail="";
   if(code){
    if(!/^AXN-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(code))return out(400,{error:"Enter a valid AXION recovery code."});
-   if(!await limited(req,code))return out(429,{error:"Too many recovery attempts. Try again later."});
+   if(!await limited(req,code,"restore",8,3600))return out(429,{error:"Too many recovery attempts. Try again later."});
    const recoveryHash=await hash(`${PEPPER}:${code}`);
    const rows=await rpc("axion_restore_entitlement_by_recovery_code",{p_recovery_hash:recoveryHash});
    item=Array.isArray(rows)?rows[0]:null;

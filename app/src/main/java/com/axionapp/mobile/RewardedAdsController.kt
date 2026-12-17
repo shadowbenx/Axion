@@ -60,7 +60,10 @@ internal object RewardedAdsController {
         val recoveryCode = Prefs[Prefs.PAYMENT_RECOVERY_CODE, ""]
 
         if (savedAccessToken.isBlank() && recoveryCode.isBlank()) {
-            if (!Prefs.isAdFree()) initializeLevelPlay(applicationContext)
+            // A local flag is only a cache, never proof of purchase.
+            Prefs[Prefs.AD_FREE_LIFETIME] = false
+            Prefs[Prefs.AD_FREE_UNTIL] = 0L
+            initializeLevelPlay(applicationContext)
             return
         }
 
@@ -99,10 +102,22 @@ internal object RewardedAdsController {
                         "axion-entitlement-status",
                         JSONObject().put("access_token", accessToken)
                     )
-                    if (!status.isNull("active")) applyServerEntitlement(status)
+                    if (status.optBoolean("active")) {
+                        applyServerEntitlement(status)
+                    } else {
+                        // Only a positive server response may keep ad-free access enabled.
+                        Prefs[Prefs.AD_FREE_LIFETIME] = false
+                        Prefs[Prefs.AD_FREE_UNTIL] = 0L
+                    }
+                } else {
+                    Prefs[Prefs.AD_FREE_LIFETIME] = false
+                    Prefs[Prefs.AD_FREE_UNTIL] = 0L
                 }
             } catch (error: Exception) {
-                Log.w(TAG, "Could not refresh ad-free entitlement; keeping last known local state", error)
+                // Fail closed: a stale local preference must not grant a paid entitlement.
+                Prefs[Prefs.AD_FREE_LIFETIME] = false
+                Prefs[Prefs.AD_FREE_UNTIL] = 0L
+                Log.w(TAG, "Could not confirm ad-free entitlement with the server; using ads", error)
             } finally {
                 entitlementRefreshInProgress = false
                 mainHandler.post {

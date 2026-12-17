@@ -26,7 +26,7 @@ import kizzy.gateway.entities.presence.Timestamps
 import kotlinx.coroutines.isActive
 
 class KizzyRPC(
-    private val token: String,
+    private var token: String,
     private val kizzyRepository: KizzyRepository,
     private val discordWebSocket: DiscordWebSocket,
     private val logger: Logger
@@ -52,6 +52,11 @@ class KizzyRPC(
 
     fun closeRPC() {
         discordWebSocket.close()
+    }
+
+    fun clearCredentials() {
+        token = ""
+        discordWebSocket.clearCredentials()
     }
 
     fun isRpcRunning(): Boolean {

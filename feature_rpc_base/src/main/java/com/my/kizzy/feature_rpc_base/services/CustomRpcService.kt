@@ -25,6 +25,7 @@ import com.my.kizzy.domain.model.rpc.RpcConfig
 import com.my.kizzy.feature_rpc_base.Constants
 import com.my.kizzy.feature_rpc_base.setLargeIcon
 import com.my.kizzy.resources.R
+import com.my.kizzy.preference.Prefs
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -121,6 +122,9 @@ class CustomRpcService : Service() {
     override fun onDestroy() {
         scope.cancel()
         kizzyRPC.closeRPC()
+        // Logout removes the persisted token before stopping services. Clear each service's
+        // in-memory copies only in that case; ordinary service stops must remain restartable.
+        if (Prefs[Prefs.TOKEN, ""].isEmpty()) kizzyRPC.clearCredentials()
         wakeLock?.let {
             if (it.isHeld) it.release()
         }

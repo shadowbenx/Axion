@@ -23,3 +23,15 @@
 -dontwarn java.lang.invoke.StringConcatFactory
 
 -dontwarn com.my.kizzy.resources.R$drawable
+# Unity LevelPlay SDK and mediated network adapters
+-keep class com.ironsource.** { *; }
+-keep class com.ironsource.adapters.** { *; }
+-dontwarn com.ironsource.**
+-dontwarn com.ironsource.adapters.**
+-keep class com.iab.omid.** { *; }
+-dontwarn com.iab.omid.**
+-keepattributes JavascriptInterface
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+# AppLovin mediation adapter
+-keep public interface com.applovin.sdk.** { *; }
+-keep public interface com.applovin.mediation.** { *; }

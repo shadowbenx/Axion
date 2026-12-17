@@ -234,6 +234,9 @@ class ExperimentalRpc : Service() {
                 startAppDetectionCoroutine()
             } else if (kizzyRPC.isRpcRunning()) {
                 kizzyRPC.closeRPC()
+        // Logout removes the persisted token before stopping services. Clear each service's
+        // in-memory copies only in that case; ordinary service stops must remain restartable.
+        if (Prefs[Prefs.TOKEN, ""].isEmpty()) kizzyRPC.clearCredentials()
                 notificationManager.notify(
                     Constants.NOTIFICATION_ID, notificationBuilder
                         .setContentTitle(getString(R.string.service_enabled))

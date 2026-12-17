@@ -2,7 +2,7 @@
 # Production test build 1.1.5 (versionCode 22)
 # project level
 gradle = "8.13.2"
-kotlin = "1.9.23"
+kotlin = "2.1.0"
 version-name = "1.1.5"
 version-code = "22"
 
@@ -15,7 +15,6 @@ app-compat = "1.7.0"
 blankj-utilcodex = "1.31.0"
 coil = "2.1.0"
 compose = "1.7.6"
-compose-compiler = "1.5.13"
 compose-navigation = "2.8.3"
 core-ktx = "1.13.1"
 crashx = "v6.0.19"
@@ -74,6 +73,7 @@ hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.re
 # gradle plugins
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "gradle" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+kotlin-compose-compiler-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
 
 # Ktor
 ktor-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
@@ -108,6 +108,7 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }
 kotlinx-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+kotlin-compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 
 [bundles]
 network-ktor = ["ktor-core", "ktor-client-cio", "ktor-kotlinx-serialization"]

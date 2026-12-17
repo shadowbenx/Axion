@@ -24,6 +24,8 @@ object PreferenceConfig {
         applicationScope = CoroutineScope(SupervisorJob())
         MMKV.initialize(context)
         Prefs.kv = SecureStore.openEncrypted(context)
+        // Remove the legacy recovery code; purchase verification now uses one-time email OTPs.
+        Prefs.remove(Prefs.PAYMENT_RECOVERY_CODE)
         Prefs.checkAndAutoDeleteSavedImages()
     }
 }

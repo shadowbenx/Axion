@@ -14,6 +14,29 @@ internal object AxionAdFreeApi {
     private const val BASE =
         "https://bckornaslcedovpameyz.supabase.co/functions/v1/axion-adfree-api"
 
+
+    suspend fun initializePayment(email: String, plan: String, currency: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            val connection = (URL("$BASE/payments/initialize").openConnection() as HttpURLConnection)
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 15_000
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                val payload = JSONObject().put("email", email).put("plan", plan).put("currency", currency)
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val result = if (body.isBlank()) JSONObject() else JSONObject(body)
+                if (code !in 200..299) throw IllegalStateException(result.optString("error", "Payment initialization failed."))
+                result
+            } finally {
+                connection.disconnect()
+            }
+        }
+
     suspend fun entitlementActive(discordOAuthAccessToken: String): Boolean =
         withContext(Dispatchers.IO) {
             try {

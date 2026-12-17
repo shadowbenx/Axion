@@ -18,25 +18,30 @@ android {
             useSupportLibrary = true
         }
     }
-    // Release signing: values come from the environment (set by the GitHub Actions release workflow).
+    // Production signing is mandatory. Never silently fall back to the debug key.
     signingConfigs {
         create("axionRelease") {
             val keystorePath = System.getenv("AXION_KEYSTORE_FILE")
-            if (!keystorePath.isNullOrEmpty()) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("AXION_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("AXION_KEY_ALIAS") ?: "axion"
-                keyPassword = System.getenv("AXION_KEYSTORE_PASSWORD")
+                ?.takeIf { it.isNotBlank() }
+                ?: throw GradleException("AXION_KEYSTORE_FILE is required for a production release.")
+            val keystorePassword = System.getenv("AXION_KEYSTORE_PASSWORD")
+                ?.takeIf { it.isNotBlank() }
+                ?: throw GradleException("AXION_KEYSTORE_PASSWORD is required for a production release.")
+            val releaseAlias = System.getenv("AXION_KEY_ALIAS") ?: "axion"
+            if (releaseAlias != "axion") {
+                throw GradleException("The AXION production signing alias must be 'axion'.")
             }
+            storeFile = file(keystorePath)
+            storePassword = keystorePassword
+            keyAlias = releaseAlias
+            keyPassword = keystorePassword
         }
     }
     buildTypes {
         release {
             isShrinkResources = true
             isMinifyEnabled = true
-            if (!System.getenv("AXION_KEYSTORE_FILE").isNullOrEmpty()) {
-                signingConfig = signingConfigs.getByName("axionRelease")
-            }
+            signingConfig = signingConfigs.getByName("axionRelease")
         }
     }
 

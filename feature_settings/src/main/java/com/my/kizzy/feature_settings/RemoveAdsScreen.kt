@@ -67,6 +67,10 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf(Prefs[Prefs.PAYMENT_EMAIL, ""]) }
+    var verificationCode by remember { mutableStateOf("") }
+    var verificationToken by remember { mutableStateOf("") }
+    var verifiedEmail by remember { mutableStateOf("") }
+    var emailCodeSent by remember { mutableStateOf(false) }
     var selectedPlan by remember { mutableStateOf("monthly") }
     var recoveryInput by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -84,12 +88,13 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
         if (pendingCheckoutUrl.isNotBlank()) showCheckout = true
     }
 
-    fun applyEntitlement(plan: String, expiresAt: String?) {
+    fun applyEntitlement(plan: String, expiresAt: String?, accessToken: String) {
         val expiry = try {
             expiresAt?.let { Instant.parse(it).toEpochMilli() } ?: 0L
         } catch (_: Exception) { 0L }
         Prefs[Prefs.AD_FREE_LIFETIME] = plan == "lifetime"
         Prefs[Prefs.AD_FREE_UNTIL] = if (plan == "lifetime") 0L else expiry
+        if (accessToken.isNotBlank()) Prefs[Prefs.ACCESS_TOKEN] = accessToken
         Prefs.remove(Prefs.PAYMENT_PENDING_REFERENCE)
         Prefs.remove(Prefs.PAYMENT_CHECKOUT_URL)
         pendingReference = ""
@@ -107,19 +112,15 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
         if (reference.isBlank() || recovery.isBlank() || loading) return
         loading = true
         try {
-            val verified = AxionPaymentApi.verify(reference)
+            val verified = AxionPaymentApi.verify(reference, recovery)
             if (verified.optBoolean("success")) {
-                val restored = AxionPaymentApi.restore(recovery)
-                if (restored.optBoolean("success")) {
-                    applyEntitlement(
-                        restored.optString("plan", "monthly"),
-                        restored.optString("expires_at").takeIf { it.isNotBlank() && it != "null" }
-                    )
-                    newRecoveryCode = recovery
-                    showRecoveryCode = true
-                } else {
-                    message = "Payment was verified, but the entitlement could not be loaded yet. Tap verify again."
-                }
+                applyEntitlement(
+                    verified.optString("plan", "monthly"),
+                    verified.optString("expires_at").takeIf { it.isNotBlank() && it != "null" },
+                    verified.optString("access_token")
+                )
+                newRecoveryCode = recovery
+                showRecoveryCode = true
             } else {
                 message = "Payment is not confirmed yet. If you were charged, try verification again."
             }
@@ -167,7 +168,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Icon(Icons.Default.Verified, contentDescription = null)
                         Text(" Ad-free AXION", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                     }
-                    Text("Choose a one-time lifetime purchase or a yearly pass. Payments are processed securely by Paystack.")
+                    Text("Choose a monthly pass or a one-time lifetime purchase. Payments are processed securely by Paystack.")
                     Text("Prices are displayed in USD; checkout is charged in the NGN equivalent.")
                     Text("No AXION account, password, identity document, or Discord data is required.")
                     if (Prefs.isAdFree()) {
@@ -184,7 +185,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text("Monthly", fontWeight = FontWeight.SemiBold)
                         Text("Manual renewal • 1 month")
                     }
-                    Text("₦100", fontWeight = FontWeight.Bold)
+                    Text("₦710", fontWeight = FontWeight.Bold)
                 }
             }
             Card {
@@ -194,24 +195,85 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text("Lifetime", fontWeight = FontWeight.SemiBold)
                         Text("One payment • no renewal")
                     }
-                    Text("$2.18", fontWeight = FontWeight.Bold)
+                    Text("$2.19", fontWeight = FontWeight.Bold)
                 }
             }
 
             OutlinedTextField(
                 value = email,
-                onValueChange = { email = it; Prefs[Prefs.PAYMENT_EMAIL] = it },
+                onValueChange = {
+                    email = it
+                    Prefs[Prefs.PAYMENT_EMAIL] = it
+                    verificationToken = ""
+                    verifiedEmail = ""
+                    emailCodeSent = false
+                    verificationCode = ""
+                },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Email for Paystack receipt") },
                 singleLine = true
             )
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        loading = true
+                        message = ""
+                        try {
+                            val result = AxionPaymentApi.sendEmailCode(email.trim())
+                            emailCodeSent = result.optBoolean("success")
+                            message = if (emailCodeSent) "Verification code sent. Check your inbox." else "Could not send the verification code."
+                        } catch (error: Exception) {
+                            message = error.message ?: "Could not send verification code."
+                        } finally {
+                            loading = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !loading && email.contains("@") && email.contains(".")
+            ) { Text(if (emailCodeSent) "Resend verification code" else "Send email verification code") }
+
+            if (emailCodeSent) {
+                OutlinedTextField(
+                    value = verificationCode,
+                    onValueChange = { verificationCode = it.uppercase().filter(Char::isLetterOrDigit).take(12) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("12-character email code") },
+                    singleLine = true
+                )
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            loading = true
+                            message = ""
+                            try {
+                                val result = AxionPaymentApi.verifyEmailCode(email.trim(), verificationCode.trim())
+                                verificationToken = result.optString("verification_token")
+                                verifiedEmail = if (result.optBoolean("success") && verificationToken.isNotBlank()) email.trim().lowercase() else ""
+                                if (verifiedEmail.isBlank()) throw IllegalStateException("That code is invalid or expired. Request a new code.")
+                                message = "Email verified. You can continue to Paystack."
+                            } catch (error: Exception) {
+                                message = error.message ?: "Could not verify email."
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !loading && verificationCode.length == 12
+                ) { Text(if (loading) "Verifying…" else "Verify email") }
+            }
+            if (verifiedEmail == email.trim().lowercase() && verificationToken.isNotBlank()) {
+                Text("Email verified ✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            }
+
             Button(
                 onClick = {
                     scope.launch {
                         loading = true
                         message = ""
                         try {
-                            val result = AxionPaymentApi.initialize(email.trim(), selectedPlan)
+                            val result = AxionPaymentApi.initialize(email.trim(), selectedPlan, verificationToken)
                             pendingCheckoutUrl = result.optString("authorization_url")
                             pendingReference = result.optString("reference")
                             newRecoveryCode = result.optString("recovery_code")
@@ -222,6 +284,9 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                             Prefs[Prefs.PAYMENT_CHECKOUT_URL] = pendingCheckoutUrl
                             Prefs[Prefs.PAYMENT_RECOVERY_CODE] = newRecoveryCode
                             Prefs[Prefs.PAYMENT_EMAIL] = email.trim()
+                            verificationToken = ""
+                            verifiedEmail = ""
+                            emailCodeSent = false
                             showRecoveryCode = false
                             showCheckout = true
                         } catch (error: Exception) {
@@ -232,7 +297,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !loading && email.contains("@") && email.contains(".")
+                enabled = !loading && email.contains("@") && email.contains(".") && verifiedEmail == email.trim().lowercase() && verificationToken.isNotBlank()
             ) {
                 Text(if (loading) "Please wait…" else "Continue to Paystack")
             }
@@ -266,7 +331,11 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                             if (!restored.optBoolean("success")) throw IllegalStateException(restored.optString("error", "Purchase not found."))
                             val plan = restored.optString("plan", "yearly")
                             Prefs[Prefs.PAYMENT_RECOVERY_CODE] = recoveryInput.trim()
-                            applyEntitlement(plan, restored.optString("expires_at").takeIf { it.isNotBlank() && it != "null" })
+                            applyEntitlement(
+                                plan,
+                                restored.optString("expires_at").takeIf { it.isNotBlank() && it != "null" },
+                                restored.optString("access_token")
+                            )
                         } catch (error: Exception) {
                             message = error.message ?: "Could not restore purchase."
                         } finally {

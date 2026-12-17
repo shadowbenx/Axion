@@ -2,6 +2,12 @@ package com.axionapp.mobile
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.Instant
 import android.util.Log
 import android.widget.Toast
 import com.google.android.gms.ads.AdError
@@ -64,9 +70,91 @@ internal object AdMobController {
         else GOOGLE_LIVE_REWARDED_AD_UNIT_ID
 
     fun initialize(context: Context) {
-        appContext = context.applicationContext
-        initializeGoogle(context.applicationContext)
-        initializeUnity(context.applicationContext)
+        val applicationContext = context.applicationContext
+        appContext = applicationContext
+        val savedToken = Prefs[Prefs.ACCESS_TOKEN, ""]
+        val recoveryCode = Prefs[Prefs.PAYMENT_RECOVERY_CODE, ""]
+        if (savedToken.isBlank() && recoveryCode.isBlank()) {
+            initializeAdProviders(applicationContext)
+            return
+        }
+
+        // Reconcile saved purchases with the server before initializing/loading ads.
+        // This also upgrades older installs that have a recovery code but no access token.
+        Thread {
+            var accessToken = savedToken
+            try {
+                if (accessToken.isBlank() && recoveryCode.isNotBlank()) {
+                    val restored = postEntitlementFunction(
+                        "axion-payment-restore",
+                        JSONObject().put("recovery_code", recoveryCode)
+                    )
+                    if (restored.optBoolean("success")) {
+                        accessToken = restored.optString("access_token")
+                        if (accessToken.isNotBlank()) Prefs[Prefs.ACCESS_TOKEN] = accessToken
+                        applyServerEntitlement(restored)
+                    }
+                }
+
+                if (accessToken.isNotBlank()) {
+                    val status = postEntitlementFunction(
+                        "axion-entitlement-status",
+                        JSONObject().put("access_token", accessToken)
+                    )
+                    if (!status.isNull("active")) applyServerEntitlement(status)
+                }
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not refresh ad-free entitlement; keeping last known local state", error)
+            }
+            Handler(Looper.getMainLooper()).post { initializeAdProviders(applicationContext) }
+        }.start()
+    }
+
+    private fun postEntitlementFunction(function: String, body: JSONObject): JSONObject {
+        val connection = (URL("https://bckornaslcedovpameyz.supabase.co/functions/v1/$function")
+            .openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 8_000
+            readTimeout = 8_000
+            doOutput = true
+            setRequestProperty("apikey", "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0")
+            setRequestProperty("Content-Type", "application/json")
+        }
+        try {
+            connection.outputStream.use {
+                it.write(body.toString().toByteArray(Charsets.UTF_8))
+            }
+            val responseCode = connection.responseCode
+            val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (responseCode !in 200..299) throw IllegalStateException("Entitlement service returned HTTP $responseCode")
+            return if (response.isBlank()) JSONObject() else JSONObject(response)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun applyServerEntitlement(result: JSONObject) {
+        if (result.optBoolean("success") || result.optBoolean("active")) {
+            val plan = result.optString("plan")
+            val expiresAt = result.optString("expires_at")
+            val expiry = try {
+                if (expiresAt.isNotBlank() && expiresAt != "null") Instant.parse(expiresAt).toEpochMilli() else 0L
+            } catch (_: Exception) { 0L }
+            Prefs[Prefs.AD_FREE_LIFETIME] = plan == "lifetime"
+            Prefs[Prefs.AD_FREE_UNTIL] = if (plan == "lifetime") 0L else expiry
+            return
+        }
+
+        if (result.has("active") && !result.isNull("active") && !result.optBoolean("active")) {
+            Prefs[Prefs.AD_FREE_LIFETIME] = false
+            Prefs[Prefs.AD_FREE_UNTIL] = 0L
+        }
+    }
+
+    private fun initializeAdProviders(context: Context) {
+        initializeGoogle(context)
+        initializeUnity(context)
     }
 
     private fun initializeGoogle(context: Context) {

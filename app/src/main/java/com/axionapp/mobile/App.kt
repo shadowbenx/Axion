@@ -27,7 +27,7 @@ class App: Application() {
             override fun onActivityStarted(activity: Activity) {
                 // Only check once when the process moves from background to foreground,
                 // not on every Activity resume/navigation event.
-                if (startedActivityCount == 0) AdMobController.initialize(this@App)
+                if (startedActivityCount == 0) RewardedAdsController.initialize(this@App)
                 startedActivityCount++
             }
             override fun onActivityResumed(activity: Activity) = Unit

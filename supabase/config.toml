@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.axion-refund-request]
 verify_jwt = false
+
+[functions.axion-adfree-api]
+verify_jwt = false

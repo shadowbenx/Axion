@@ -1,8 +1,7 @@
-name: AXION Build
+name: AXION Production Build
 
-# Builds on master updates and can also be started manually.
-# Uses production signing when release signing secrets exist; otherwise
-# creates a debug APK with Unity Ads test mode.
+# This workflow publishes only the production-signed APK as the primary artifact.
+# It deliberately fails rather than silently substituting a debug-signed APK.
 
 concurrency:
   group: axion-build-${{ github.ref }}
@@ -29,21 +28,20 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Detect signing secrets
-        id: sign
+      - name: Require production signing key
         env:
           KS: ${{ secrets.AXION_KEYSTORE_BASE64 }}
           PW: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KS" ] && [ -n "$PW" ]; then
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/axion-release.keystore"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [ -z "$KS" ] || [ -z "$PW" ]; then
+            echo "::error::Production signing secrets are missing; refusing to create a misleading release artifact."
+            exit 1
           fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/axion-release.keystore"
+          test -s "$RUNNER_TEMP/axion-release.keystore"
 
-      - name: Build signed release (APK + AAB)
-        if: steps.sign.outputs.signed == 'true'
+      - name: Build production APK and AAB
         env:
           AXION_KEYSTORE_FILE: ${{ runner.temp }}/axion-release.keystore
           AXION_KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
@@ -51,42 +49,39 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
-      - name: Build debug APK (Unity test mode)
+      - name: Verify APK identity, compatibility and signing
         run: |
-          chmod +x gradlew
-          set -o pipefail
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee -a build.log
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          BADGING="$("$BT/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='21' versionName='1.1.4'"
+          echo "$BADGING" | grep -F "sdkVersion:'26'"
+          CERT="$("$BT/apksigner" verify --print-certs "$APK")"
+          echo "$CERT"
+          echo "$CERT" | grep -Eiq 'ea1c1887e2284a84b1f84f05837c8b5d7d5186a7f8f9910339437d9e31cad992'
+          mkdir -p release
+          cp "$APK" release/AXION-1.1.4-production.apk
+          "$BT/apksigner" verify --verbose release/AXION-1.1.4-production.apk
 
-      - name: Prepare APK filenames
-        run: |
-          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -f "$DEBUG_APK" || { echo "::error::No debug APK was produced"; exit 1; }
-          cp "$DEBUG_APK" axion-v1.1.3.apk
-          RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
-          if [ -f "$RELEASE_APK" ]; then
-            cp "$RELEASE_APK" axion-v1.1.3-release.apk
-          fi
-          ls -lh axion-v1.1.3*.apk
-
-      - name: Upload outputs
+      - name: Upload production release
         uses: actions/upload-artifact@v4
         with:
-          name: axion-v1.1.3
+          name: AXION-1.1.4-PRODUCTION
           path: |
-            axion-v1.1.3.apk
-            axion-v1.1.3-release.apk
-            app/build/outputs/bundle/**/*.aab
+            release/AXION-1.1.4-production.apk
+            app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
-      - name: Publish logs only to ci-logs branch
+      - name: Publish build logs to ci-logs branch
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/axion-ci-logs"
-          echo "signed=${{ steps.sign.outputs.signed }}" > "$RUNNER_TEMP/axion-ci-logs/info.txt"
           tail -n 300 build.log > "$RUNNER_TEMP/axion-ci-logs/build-tail.log" || true
           grep -E "^e: |What went wrong|FAILED|error:|Caused by" -A4 build.log | head -200 > "$RUNNER_TEMP/axion-ci-logs/errors.log" || true
           cd "$RUNNER_TEMP/axion-ci-logs"
@@ -94,7 +89,7 @@ jobs:
           git checkout -b ci-logs
           git config user.name "axion-ci"
           git config user.email "axion-ci@users.noreply.github.com"
-          git add info.txt build-tail.log errors.log
+          git add build-tail.log errors.log
           git commit -m "ci log for run ${{ github.run_id }}"
           gh auth setup-git
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"

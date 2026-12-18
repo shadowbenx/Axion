@@ -107,7 +107,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit, onDiscordOAuthRequested: (Activit
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = currency == "USD", onClick = { currency = "USD" })
-                        Column(Modifier.weight(1f)) { Text("International (USD)", fontWeight = FontWeight.SemiBold); Text("$2.00 • one-time") }
+                        Column(Modifier.weight(1f)) { Text("International (USD)", fontWeight = FontWeight.SemiBold); Text("\$2.00 • one-time") }
                     }
                 } }
                 OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Email for your Paystack receipt") }, singleLine = true)

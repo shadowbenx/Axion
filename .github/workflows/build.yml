@@ -99,15 +99,15 @@ jobs:
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           mkdir -p release
 
-          # Re-sign the release APK with every required signature scheme using
-          # the same production keystore and alias used by the Gradle release build.
+          # Android 8.0+ (the app's minSdk is 26) requires APK Signature Scheme v2.
+          # Keep v3 enabled as well; legacy v1/JAR signing is not required.
           "$BT/apksigner" sign \
             --ks "$AXION_KEYSTORE_FILE" \
             --ks-key-alias "$AXION_KEY_ALIAS" \
             --ks-pass env:AXION_KEYSTORE_PASSWORD \
             --key-pass env:AXION_KEYSTORE_PASSWORD \
-            --min-sdk-version 23 \
-            --v1-signing-enabled true \
+            --min-sdk-version 26 \
+            --v1-signing-enabled false \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out "$OUTPUT" \
@@ -127,7 +127,6 @@ jobs:
 
           SIGNATURE="$("$BT/apksigner" verify --verbose "$OUTPUT")"
           echo "$SIGNATURE"
-          echo "$SIGNATURE" | grep -F "Verified using v1 scheme (JAR signing): true"
           echo "$SIGNATURE" | grep -F "Verified using v2 scheme: true"
           echo "$SIGNATURE" | grep -F "Verified using v3 scheme: true"
 

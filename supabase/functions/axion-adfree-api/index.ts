@@ -132,6 +132,25 @@ async function webhook(req: Request) {
   if (!await signature(raw, req.headers.get("x-paystack-signature") ?? ""))
     return out(req, 401, { error: "Invalid Paystack signature." });
   const event = JSON.parse(raw);
+
+  // Revoke ad-free access only after Paystack confirms a refund is processed.
+  // Pending, processing, and failed refunds do not revoke the entitlement.
+  if (event.event === "refund.processed") {
+    const refund = event.data ?? {};
+    const transactionReference = typeof refund.transaction_reference === "string"
+      ? refund.transaction_reference.trim() : "";
+    const refundReference = typeof refund.refund_reference === "string"
+      ? refund.refund_reference.trim() : "";
+    if (!transactionReference) return out(req, 400, { error: "Refund transaction reference is missing." });
+    const eventKey = `refund.processed:${transactionReference}:${refundReference || String(refund.amount ?? "unknown")}`;
+    await rpc("axion_process_paystack_refund", {
+      p_transaction_reference: transactionReference,
+      p_refund_reference: refundReference || null,
+      p_event_key: eventKey,
+    });
+    return out(req, 200, { received: true, refund_processed: true });
+  }
+
   if (event.event !== "charge.success" || typeof event.data?.reference !== "string")
     return out(req, 200, { received: true });
 

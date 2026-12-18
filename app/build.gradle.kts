@@ -15,7 +15,7 @@ android {
         versionName = libs.versions.version.name.get()
         val discordClientId = providers.gradleProperty("DISCORD_CLIENT_ID")
             .orElse(providers.environmentVariable("DISCORD_CLIENT_ID"))
-            .getOrElse("")
+            .getOrElse("YOUR_DISCORD_CLIENT_ID")
         buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordClientId\"")
         manifestPlaceholders["discordRedirectScheme"] = "discord-$discordClientId"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

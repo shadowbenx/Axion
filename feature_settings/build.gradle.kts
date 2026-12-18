@@ -21,7 +21,7 @@ dependencies {
     implementation(libs.coil.svg)
     implementation(libs.android.svg)
     implementation(libs.kotlinx.serialization.json)
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
+    implementation(libs.activity.compose)
 
     implementation(projects.color)
     implementation(projects.theme)

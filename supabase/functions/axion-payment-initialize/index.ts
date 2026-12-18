@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
   const body=await req.json();
   const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
   const plan=typeof body.plan==="string"?body.plan:"";
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>254)return out(400,{error:"Enter a valid email address."});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return out(400,{error:"Enter a valid email address."});
   if(!["monthly","lifetime"].includes(plan))return out(400,{error:"Select a valid plan."});
   const amount=plan==="monthly"?71000:305000;
   const reference=`axion_${randomHex(16)}`;

@@ -62,7 +62,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="${discordRedirectScheme}" android:path="/authorize/callback" />
+                <data android:scheme="${discordRedirectScheme}" android:path="/authorize/callback" tools:ignore="AppLinkUrlError" />
             </intent-filter>
         </activity>
         <activity

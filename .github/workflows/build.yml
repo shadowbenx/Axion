@@ -9,7 +9,7 @@ concurrency:
 
 on:
   push:
-    branches: [master]
+    branches: [master, feat/discord-oauth-adfree-api]
   workflow_dispatch:
 
 permissions:

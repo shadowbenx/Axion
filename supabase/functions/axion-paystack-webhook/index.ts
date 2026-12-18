@@ -10,7 +10,7 @@ Deno.serve(async (req: Request) => {
       status: 405, headers: { "Content-Type": "application/json" },
     });
   }
-  const signature = req.headers.get("x-paystack-signature") ?? "";
+  const signature = req.headers.get("x-paystack-signature") ?? req.headers.get("paystack-signature") ?? "";
   if (!signature || !SUPABASE_URL) {
     return new Response(JSON.stringify({ error: "Webhook is not configured" }), {
       status: 503, headers: { "Content-Type": "application/json" },

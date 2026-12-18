@@ -214,10 +214,20 @@ async function linkLegacy(req: Request) {
   const code = typeof body.recovery_code === "string" ? body.recovery_code.trim().toUpperCase() : "";
   if (!/^[A-Z0-9-]{8,64}$/.test(code))
     return out(req, 400, { error: "Enter a valid legacy recovery code." });
-  const linked = await rpc("axion_link_legacy_entitlement", {
-    p_recovery_hash: await hash(code), p_discord_user_id: discordId,
-  });
-  if (linked !== true)
+  const candidates = [...new Set([
+    code,
+    code.replace(/-/g, ""),
+    code.toLowerCase(),
+    code.replace(/-/g, "").toLowerCase(),
+  ])];
+  let linked = false;
+  for (const candidate of candidates) {
+    linked = await rpc("axion_link_legacy_entitlement", {
+      p_recovery_hash: await hash(candidate), p_discord_user_id: discordId,
+    }) === true;
+    if (linked) break;
+  }
+  if (!linked)
     return out(req, 400, { error: "That recovery code is invalid, expired, refunded, already linked, or this Discord account already has an entitlement." });
   return out(req, 200, { success: true, ad_free_active: true });
 }

@@ -74,6 +74,7 @@ internal object AxionAdFreeApi {
             connection.connectTimeout = 15_000
             connection.readTimeout = 15_000
             connection.doOutput = true
+            connection.setRequestProperty("apikey", PUBLISHABLE_KEY)
             connection.setRequestProperty("Authorization", "Bearer $discordOAuthAccessToken")
             connection.setRequestProperty("Content-Type", "application/json")
             val payload = JSONObject()

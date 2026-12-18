@@ -114,15 +114,14 @@ fun UploadDialog(
                 ) {
                     onBrowse()
                 }
-                if (image.value != null)
-                    runCatching{
-                        AsyncImage(
-                            model = image.value,
-                            contentDescription = "",
-                            modifier = Modifier.size(200.dp),
-                            error = rememberVectorPainter(Icons.Default.BrokenImage)
-                        )
-                    }
+                if (image.value != null) {
+                    AsyncImage(
+                        model = image.value,
+                        contentDescription = "",
+                        modifier = Modifier.size(200.dp),
+                        error = rememberVectorPainter(Icons.Default.BrokenImage)
+                    )
+                }
             }
         }
     )

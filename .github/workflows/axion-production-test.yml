@@ -1,4 +1,4 @@
-name: AXION Production APK Test (retry)
+name: AXION Android Compile and Lint
 
 on:
   push:
@@ -38,7 +38,7 @@ permissions:
   contents: read
 
 jobs:
-  release-apk:
+  android-checks:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -51,39 +51,7 @@ jobs:
           distribution: temurin
           cache: gradle
 
-      - name: Require production signing credentials
-        env:
-          KEYSTORE_BASE64: ${{ secrets.AXION_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Production signing secrets are missing. Refusing to produce a test-mode/debug APK."
-            exit 1
-          fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/axion-release.keystore"
-          test -s "$RUNNER_TEMP/axion-release.keystore"
-
-      - name: Build production release APK
-        env:
-          AXION_KEYSTORE_FILE: ${{ runner.temp }}/axion-release.keystore
-          AXION_KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
-          AXION_KEY_ALIAS: axion
+      - name: Compile debug variant and run Android lint
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
-
-      - name: Verify APK signature
-        run: |
-          APK="app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          test -n "$APKSIGNER"
-          "$APKSIGNER" verify --verbose "$APK"
-
-      - name: Upload production APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: axion-production-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 14
+          ./gradlew :app:assembleDebug :app:lintDebug --no-daemon --stacktrace

@@ -9,7 +9,7 @@ concurrency:
 
 on:
   push:
-    branches: [master]
+    branches: [master, feat/discord-oauth-adfree-api]
   workflow_dispatch:
 
 permissions:
@@ -134,9 +134,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AXION-1.1.5-PRODUCTION
-          path: |
-            release/AXION-1.1.5-production.apk
-            app/build/outputs/bundle/release/app-release.aab
+          path: release/AXION-1.1.5-production.apk
           if-no-files-found: error
 
       - name: Publish build logs to ci-logs branch

@@ -51,25 +51,46 @@ jobs:
           set -o pipefail
           ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
-      - name: Verify APK identity, compatibility and signing
+      - name: Re-sign and verify production APK
+        env:
+          AXION_KEYSTORE_FILE: ${{ runner.temp }}/axion-release.keystore
+          AXION_KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
+          AXION_KEY_ALIAS: axion
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
+          OUTPUT="release/AXION-1.1.6-production.apk"
           test -s "$APK"
+          test -s "$AXION_KEYSTORE_FILE"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          BADGING="$("$BT/aapt" dump badging "$APK")"
+          mkdir -p release
+
+          # Re-sign the release APK with every required signature scheme using
+          # the same production keystore and alias used by the Gradle release build.
+          "$BT/apksigner" sign \
+            --ks "$AXION_KEYSTORE_FILE" \
+            --ks-key-alias "$AXION_KEY_ALIAS" \
+            --ks-pass env:AXION_KEYSTORE_PASSWORD \
+            --key-pass env:AXION_KEYSTORE_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$OUTPUT" \
+            "$APK"
+
+          BADGING="$("$BT/aapt" dump badging "$OUTPUT")"
           echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='23' versionName='1.1.6'"
           echo "$BADGING" | grep -F "sdkVersion:'26'"
-          CERT="$("$BT/apksigner" verify --print-certs "$APK")"
-          echo "$CERT"
-          echo "$CERT" | grep -Eiq 'ea1c1887e2284a84b1f84f05837c8b5d7d5186a7f8f9910339437d9e31cad992'
           if echo "$BADGING" | grep -q 'application-debuggable'; then
             echo "::error::Release APK is debuggable; refusing to publish."
             exit 1
           fi
-          mkdir -p release
-          cp "$APK" release/AXION-1.1.6-production.apk
-          SIGNATURE="$( "$BT/apksigner" verify --verbose release/AXION-1.1.6-production.apk )"
+
+          CERT="$("$BT/apksigner" verify --print-certs "$OUTPUT")"
+          echo "$CERT"
+          echo "$CERT" | grep -Eiq 'ea1c1887e2284a84b1f84f05837c8b5d7d5186a7f8f9910339437d9e31cad992'
+
+          SIGNATURE="$("$BT/apksigner" verify --verbose "$OUTPUT")"
           echo "$SIGNATURE"
           echo "$SIGNATURE" | grep -F "Verified using v1 scheme: true"
           echo "$SIGNATURE" | grep -F "Verified using v2 scheme: true"

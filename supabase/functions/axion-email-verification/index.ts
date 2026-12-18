@@ -28,7 +28,7 @@ Deno.serve(async(req:Request)=>{
   const body=await req.json();const action=body.action;
   const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
   const reference=typeof body.reference==="string"?body.reference.trim():"";
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>254)return out(400,{error:"Enter a valid email address."});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return out(400,{error:"Enter a valid email address."});
   if(action==="send_payment"){
    if(!await limited(req,email,"payment_code_send",3,3600))return out(429,{error:"Too many code requests. Try again later."});
    const addressAllowed=await rpc("axion_consume_rate_limit",{p_action:"payment_code_send_email",p_key_hash:await hash(email),p_limit:3,p_window_seconds:3600});

@@ -24,7 +24,7 @@ fun RemoveAdsScreen(onBackPressed:()->Unit){
  var email by remember{mutableStateOf(Prefs[Prefs.PAYMENT_EMAIL,""])}
  var currency by remember{mutableStateOf("NGN")}
  var reference by remember{mutableStateOf(Prefs[Prefs.PAYMENT_PENDING_REFERENCE,""])}
- var code by remember{mutableStateOf("")};var recoveryCode by remember{mutableStateOf("")}
+ var code by remember{mutableStateOf("")};var recoveryCode by remember{mutableStateOf("")};var legacyEmailCode by remember{mutableStateOf("")}
  var accessToken by remember{mutableStateOf(Prefs[Prefs.ACCESS_TOKEN,""])}
  var adFreeActive by remember{mutableStateOf(Prefs[Prefs.AD_FREE_SERVER_ACTIVE,false])}
  var loading by remember{mutableStateOf(false)};var message by remember{mutableStateOf("")};var success by remember{mutableStateOf(false)}
@@ -76,14 +76,20 @@ fun RemoveAdsScreen(onBackPressed:()->Unit){
     }
     Divider()
     Text("Restore a legacy purchase",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-    Text("Enter the email to link the old purchase to and its original recovery code.")
+    Text("Enter the original recovery code. AXION will send a separate verification code to the email above before linking the purchase.")
     OutlinedTextField(value=recoveryCode,onValueChange={recoveryCode=it.take(64)},modifier=Modifier.fillMaxWidth(),label={Text("Legacy recovery code")},singleLine=true)
     OutlinedButton(onClick={scope.launch{loading=true;try{
-     val result=AxionAdFreeApi.linkLegacyEntitlement(email.trim().lowercase(),recoveryCode.trim());val token=result.optString("access_token")
-     if(!result.optBoolean("success")||token.isBlank())error("That recovery code could not be linked.")
+     val result=AxionAdFreeApi.requestLegacyCode(email.trim().lowercase(),recoveryCode.trim())
+     if(!result.optBoolean("success"))error("Could not send the legacy verification code.")
+     message="A 10-character verification code has been sent to your email."
+    }catch(e:Exception){message=e.message?:"Could not send the legacy verification code."}finally{loading=false}}},modifier=Modifier.fillMaxWidth(),enabled=!loading&&email.contains("@")&&recoveryCode.trim().length>=8){Text("Send verification code")}
+    OutlinedTextField(value=legacyEmailCode,onValueChange={legacyEmailCode=it.uppercase().filter(Char::isLetterOrDigit).take(10)},modifier=Modifier.fillMaxWidth(),label={Text("Legacy email verification code")},singleLine=true)
+    OutlinedButton(onClick={scope.launch{loading=true;try{
+     val result=AxionAdFreeApi.linkLegacyEntitlement(email.trim().lowercase(),recoveryCode.trim(),legacyEmailCode.trim());val token=result.optString("access_token")
+     if(!result.optBoolean("success")||token.isBlank())error("Recovery or email verification code is invalid or expired.")
      Prefs[Prefs.ACCESS_TOKEN]=token;Prefs[Prefs.PAYMENT_EMAIL]=email.trim().lowercase();Prefs[Prefs.AD_FREE_SERVER_ACTIVE]=true
-     accessToken=token;adFreeActive=true;message="Your legacy purchase has been restored to this email.";success=true
-    }catch(e:Exception){message=e.message?:"Could not restore the legacy purchase."}finally{loading=false}}},modifier=Modifier.fillMaxWidth(),enabled=!loading&&email.contains("@")&&recoveryCode.trim().length>=8){Text("Restore existing purchase")}
+     accessToken=token;adFreeActive=true;message="Your legacy purchase has been restored to this verified email.";success=true
+    }catch(e:Exception){message=e.message?:"Could not restore the legacy purchase."}finally{loading=false}}},modifier=Modifier.fillMaxWidth(),enabled=!loading&&legacyEmailCode.length==10&&recoveryCode.trim().length>=8){Text("Restore existing purchase")}
    }
    if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary)
   }

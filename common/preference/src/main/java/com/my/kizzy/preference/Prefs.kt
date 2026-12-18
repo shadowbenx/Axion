@@ -152,9 +152,15 @@ object Prefs {
     const val PAYMENT_CHECKOUT_URL = "payment_checkout_url"
     const val PAYMENT_RECOVERY_CODE = "payment_recovery_code"
     const val ACCESS_TOKEN = "axion_entitlement_access_token"
+    const val DISCORD_OAUTH_ACCESS_TOKEN = "discord_oauth_access_token"
+    const val DISCORD_OAUTH_REFRESH_TOKEN = "discord_oauth_refresh_token"
+    const val DISCORD_OAUTH_EXPIRES_AT = "discord_oauth_expires_at"
+    const val DISCORD_OAUTH_STATE = "discord_oauth_state"
+    const val DISCORD_OAUTH_VERIFIER = "discord_oauth_verifier"
+    const val AD_FREE_SERVER_ACTIVE = "ad_free_server_active"
 
     fun isAdFree(): Boolean {
-        return get(AD_FREE_LIFETIME, false) || get(AD_FREE_UNTIL, 0L) > System.currentTimeMillis()
+        return get(AD_FREE_SERVER_ACTIVE, false) || get(AD_FREE_LIFETIME, false) || get(AD_FREE_UNTIL, 0L) > System.currentTimeMillis()
     }
 
     //User Preferences

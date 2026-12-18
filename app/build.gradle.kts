@@ -13,6 +13,10 @@ android {
         applicationId = "com.axionapp.mobile"
         versionCode = libs.versions.version.code.get().toInt()
         versionName = libs.versions.version.name.get()
+        val discordClientId = providers.gradleProperty("DISCORD_CLIENT_ID")
+            .orElse(providers.environmentVariable("DISCORD_CLIENT_ID"))
+            .getOrElse("")
+        buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordClientId\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

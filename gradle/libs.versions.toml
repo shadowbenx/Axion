@@ -1,10 +1,10 @@
 [versions]
-# Production release 1.1.5 (versionCode 22)
+# Production release 1.1.6 (versionCode 23)
 # project level
 gradle = "8.13.2"
 kotlin = "2.3.0"
-version-name = "1.1.5"
-version-code = "22"
+version-name = "1.1.6"
+version-code = "23"
 
 # app level
 accompanist = "0.31.0-alpha"

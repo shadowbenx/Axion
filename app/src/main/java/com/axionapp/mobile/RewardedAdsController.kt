@@ -7,6 +7,8 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import com.my.kizzy.preference.Prefs
+import com.my.kizzy.feature_settings.AxionAdFreeApi
+import kotlinx.coroutines.runBlocking
 import com.unity3d.mediation.LevelPlay
 import com.unity3d.mediation.LevelPlayAdError
 import com.unity3d.mediation.LevelPlayAdInfo
@@ -56,10 +58,12 @@ internal object RewardedAdsController {
         val applicationContext = context.applicationContext
         appContext = applicationContext
 
-        val savedAccessToken = Prefs[Prefs.ACCESS_TOKEN, ""]
+        val oauthToken = Prefs[Prefs.DISCORD_OAUTH_ACCESS_TOKEN, ""]
+        val legacyAccessToken = Prefs[Prefs.ACCESS_TOKEN, ""]
 
-        if (savedAccessToken.isBlank()) {
+        if (oauthToken.isBlank() && legacyAccessToken.isBlank()) {
             // A local flag is only a cache, never proof of purchase.
+            Prefs[Prefs.AD_FREE_SERVER_ACTIVE] = false
             Prefs[Prefs.AD_FREE_LIFETIME] = false
             Prefs[Prefs.AD_FREE_UNTIL] = 0L
             initializeLevelPlay(applicationContext)
@@ -71,26 +75,31 @@ internal object RewardedAdsController {
 
         // Reconcile saved purchases before deciding whether ads should load.
         Thread {
-            var accessToken = savedAccessToken
             try {
-                if (accessToken.isNotBlank()) {
-                    val status = postEntitlementFunction(
+                var active = false
+                if (oauthToken.isNotBlank()) {
+                    val status = runBlocking { AxionAdFreeApi.entitlementStatus(oauthToken) }
+                    active = status.optBoolean("ad_free_active", false)
+                    Prefs[Prefs.AD_FREE_SERVER_ACTIVE] = active
+                }
+                // Temporary compatibility for existing legacy access tokens until customers link
+                // their recovery code to Discord OAuth. This token is not Prefs.TOKEN (Gateway).
+                if (!active && legacyAccessToken.isNotBlank()) {
+                    val legacyStatus = postEntitlementFunction(
                         "axion-entitlement-status",
-                        JSONObject().put("access_token", accessToken)
+                        JSONObject().put("access_token", legacyAccessToken)
                     )
-                    if (status.optBoolean("active")) {
-                        applyServerEntitlement(status)
-                    } else {
-                        // Only a positive server response may keep ad-free access enabled.
-                        Prefs[Prefs.AD_FREE_LIFETIME] = false
-                        Prefs[Prefs.AD_FREE_UNTIL] = 0L
-                    }
-                } else {
+                    active = legacyStatus.optBoolean("active", false)
+                    if (active) applyServerEntitlement(legacyStatus)
+                }
+                if (!active) {
+                    Prefs[Prefs.AD_FREE_SERVER_ACTIVE] = false
                     Prefs[Prefs.AD_FREE_LIFETIME] = false
                     Prefs[Prefs.AD_FREE_UNTIL] = 0L
                 }
             } catch (error: Exception) {
                 // Fail closed: a stale local preference must not grant a paid entitlement.
+                Prefs[Prefs.AD_FREE_SERVER_ACTIVE] = false
                 Prefs[Prefs.AD_FREE_LIFETIME] = false
                 Prefs[Prefs.AD_FREE_UNTIL] = 0L
                 Log.w(TAG, "Could not confirm ad-free entitlement with the server; using ads", error)

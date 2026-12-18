@@ -9,7 +9,7 @@ import java.net.URLEncoder
 import com.my.kizzy.preference.Prefs
 
 /** Single client for AXION's Discord-bound ad-free API. Gateway credentials are never read here. */
-internal object AxionAdFreeApi {
+object AxionAdFreeApi {
     private const val BASE = "https://bckornaslcedovpameyz.supabase.co/functions/v1/axion-adfree-api"
     private const val PUBLISHABLE_KEY = "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0"
 

@@ -262,7 +262,7 @@ internal fun ComponentActivity.Kizzy(
                 }
             }
             animatedComposable(Routes.REMOVE_ADS) {
-                RemoveAdsScreen(onBackPressed = { navController.popBackStack() }, onDiscordOAuthRequested = { launcher -> launcher.launch(Intent(this@Kizzy, DiscordOAuthActivity::class.java)) })
+                RemoveAdsScreen(onBackPressed = { navController.popBackStack() })
             }
             animatedComposable(Routes.RPC_SETTINGS) {
                 RpcSettings { navController.popBackStack() }

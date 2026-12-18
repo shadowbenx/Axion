@@ -106,6 +106,7 @@ jobs:
             --ks-key-alias "$AXION_KEY_ALIAS" \
             --ks-pass env:AXION_KEYSTORE_PASSWORD \
             --key-pass env:AXION_KEYSTORE_PASSWORD \
+            --min-sdk-version 23 \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
@@ -126,7 +127,7 @@ jobs:
 
           SIGNATURE="$("$BT/apksigner" verify --verbose "$OUTPUT")"
           echo "$SIGNATURE"
-          echo "$SIGNATURE" | grep -F "Verified using v1 scheme: true"
+          echo "$SIGNATURE" | grep -F "Verified using v1 scheme (JAR signing): true"
           echo "$SIGNATURE" | grep -F "Verified using v2 scheme: true"
           echo "$SIGNATURE" | grep -F "Verified using v3 scheme: true"
 

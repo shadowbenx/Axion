@@ -5,6 +5,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import com.my.kizzy.preference.Prefs
 
 /** Single client for AXION's Discord-bound ad-free API. Gateway credentials are never read here. */
 internal object AxionAdFreeApi {
@@ -24,13 +26,46 @@ internal object AxionAdFreeApi {
 
     suspend fun entitlementStatus(token: String) = request("GET", "/entitlement/status", token, null)
 
+    private suspend fun ensureFreshToken(supplied: String): String = withContext(Dispatchers.IO) {
+        val current = Prefs[Prefs.DISCORD_OAUTH_ACCESS_TOKEN, supplied]
+        val expiry = Prefs[Prefs.DISCORD_OAUTH_EXPIRES_AT, 0L]
+        if (current.isBlank()) throw IllegalStateException("Sign in with Discord to manage ad-free access.")
+        if (expiry > System.currentTimeMillis() + 60_000L) return@withContext current
+        val refresh = Prefs[Prefs.DISCORD_OAUTH_REFRESH_TOKEN, ""]
+        val clientId = Prefs[Prefs.DISCORD_OAUTH_CLIENT_ID, ""]
+        if (refresh.isBlank() || clientId.isBlank()) throw IllegalStateException("Your Discord payment session expired. Sign in again.")
+        val form = listOf("client_id" to clientId, "grant_type" to "refresh_token", "refresh_token" to refresh)
+            .joinToString("&") { (key, value) ->
+                "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
+            }
+        val connection = (URL("https://discord.com/api/oauth2/token").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 15_000; readTimeout = 15_000; doOutput = true
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            connection.outputStream.use { it.write(form.toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) throw IllegalStateException("Discord session expired. Sign in again.")
+            val result = JSONObject(text)
+            val refreshed = result.optString("access_token")
+            if (refreshed.isBlank()) throw IllegalStateException("Discord did not return a refreshed access token.")
+            Prefs[Prefs.DISCORD_OAUTH_ACCESS_TOKEN] = refreshed
+            Prefs[Prefs.DISCORD_OAUTH_REFRESH_TOKEN] = result.optString("refresh_token", refresh)
+            Prefs[Prefs.DISCORD_OAUTH_EXPIRES_AT] = System.currentTimeMillis() + result.optLong("expires_in", 0L) * 1000L
+            refreshed
+        } finally { connection.disconnect() }
+    }
+
     private suspend fun request(method: String, path: String, token: String, body: JSONObject?): JSONObject =
         withContext(Dispatchers.IO) {
-            require(token.isNotBlank()) { "Sign in with Discord to manage ad-free access." }
+            val activeToken = ensureFreshToken(token)
             val connection = (URL("$BASE$path").openConnection() as HttpURLConnection).apply {
                 requestMethod = method; connectTimeout = 20_000; readTimeout = 20_000
                 setRequestProperty("apikey", PUBLISHABLE_KEY)
-                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Authorization", "Bearer $activeToken")
                 setRequestProperty("Accept", "application/json")
                 if (body != null) { doOutput = true; setRequestProperty("Content-Type", "application/json") }
             }

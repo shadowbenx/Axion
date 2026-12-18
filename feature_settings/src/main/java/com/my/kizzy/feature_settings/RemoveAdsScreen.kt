@@ -62,28 +62,28 @@ fun RemoveAdsScreen(onBackPressed:()->Unit){
      Prefs[Prefs.PAYMENT_PENDING_REFERENCE]=reference;Prefs[Prefs.PAYMENT_EMAIL]=normalized
      context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(checkout)))
      message="Complete Paystack checkout. Brevo will email your 10-character code after payment is confirmed."
-    }catch(e:Exception){message=e.message?:"Could not initialize Paystack checkout."}finally{loading=false}},modifier=Modifier.fillMaxWidth(),enabled=!loading&&email.contains("@")&&email.contains(".")){Text(if(loading)"Please wait…" else "Continue to Paystack")}
+    }catch(e:Exception){message=e.message?:"Could not initialize Paystack checkout."}finally{loading=false}}},modifier=Modifier.fillMaxWidth(),enabled=!loading&&email.contains("@")&&email.contains(".")){Text(if(loading)"Please wait…" else "Continue to Paystack")}
     if(reference.isNotBlank()){
      Text("Verify your payment",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
      Text("Enter the code sent to your email after Paystack confirms payment.")
      OutlinedTextField(value=code,onValueChange={code=it.uppercase().filter(Char::isLetterOrDigit).take(10)},modifier=Modifier.fillMaxWidth(),label={Text("10-character Brevo code")},singleLine=true)
-     Button(onClick=scope.launch{loading=true;try{
+     Button(onClick={scope.launch{loading=true;try{
       val result=AxionAdFreeApi.verifyCode(reference,email.trim().lowercase(),code.trim());val token=result.optString("access_token")
       if(!result.optBoolean("success")||token.isBlank())error("The code is invalid, expired, or already used.")
       Prefs[Prefs.ACCESS_TOKEN]=token;Prefs[Prefs.PAYMENT_EMAIL]=email.trim().lowercase();Prefs[Prefs.AD_FREE_SERVER_ACTIVE]=true
       accessToken=token;adFreeActive=true;message="Email verified. Ad-free access is active on this device.";success=true
-     }catch(e:Exception){message=e.message?:"Could not verify payment."}finally{loading=false}},modifier=Modifier.fillMaxWidth(),enabled=!loading&&code.length==10){Text(if(loading)"Verifying…" else "Verify payment")}
+     }catch(e:Exception){message=e.message?:"Could not verify payment."}finally{loading=false}}},modifier=Modifier.fillMaxWidth(),enabled=!loading&&code.length==10){Text(if(loading)"Verifying…" else "Verify payment")}
     }
     Divider()
     Text("Restore a legacy purchase",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
     Text("Enter the email to link the old purchase to and its original recovery code.")
     OutlinedTextField(value=recoveryCode,onValueChange={recoveryCode=it.take(64)},modifier=Modifier.fillMaxWidth(),label={Text("Legacy recovery code")},singleLine=true)
-    OutlinedButton(onClick=scope.launch{loading=true;try{
+    OutlinedButton(onClick={scope.launch{loading=true;try{
      val result=AxionAdFreeApi.linkLegacyEntitlement(email.trim().lowercase(),recoveryCode.trim());val token=result.optString("access_token")
      if(!result.optBoolean("success")||token.isBlank())error("That recovery code could not be linked.")
      Prefs[Prefs.ACCESS_TOKEN]=token;Prefs[Prefs.PAYMENT_EMAIL]=email.trim().lowercase();Prefs[Prefs.AD_FREE_SERVER_ACTIVE]=true
      accessToken=token;adFreeActive=true;message="Your legacy purchase has been restored to this email.";success=true
-    }catch(e:Exception){message=e.message?:"Could not restore the legacy purchase."}finally{loading=false}},modifier=Modifier.fillMaxWidth(),enabled=!loading&&email.contains("@")&&recoveryCode.trim().length>=8){Text("Restore existing purchase")}
+    }catch(e:Exception){message=e.message?:"Could not restore the legacy purchase."}finally{loading=false}}},modifier=Modifier.fillMaxWidth(),enabled=!loading&&email.contains("@")&&recoveryCode.trim().length>=8){Text("Restore existing purchase")}
    }
    if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary)
   }

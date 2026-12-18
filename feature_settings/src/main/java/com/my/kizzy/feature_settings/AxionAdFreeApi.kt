@@ -12,7 +12,8 @@ object AxionAdFreeApi {
  private const val PUBLISHABLE_KEY="sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0"
  suspend fun initializePayment(email:String,currency:String)=request("POST","/payments/initialize",null,JSONObject().put("email",email).put("plan","one_time").put("currency",currency))
  suspend fun verifyCode(reference:String,email:String,code:String)=request("POST","/verify-code",null,JSONObject().put("payment_reference",reference).put("email",email).put("code",code))
- suspend fun linkLegacyEntitlement(email:String,recoveryCode:String)=request("POST","/legacy/link",null,JSONObject().put("email",email).put("recovery_code",recoveryCode))
+ suspend fun requestLegacyCode(email:String,recoveryCode:String)=request("POST","/legacy/request-code",null,JSONObject().put("email",email).put("recovery_code",recoveryCode))
+ suspend fun linkLegacyEntitlement(email:String,recoveryCode:String,code:String)=request("POST","/legacy/link",null,JSONObject().put("email",email).put("recovery_code",recoveryCode).put("code",code))
  suspend fun entitlementStatus(token:String)=request("GET","/entitlement/status",token,null)
  private suspend fun request(method:String,path:String,token:String?,body:JSONObject?):JSONObject=withContext(Dispatchers.IO){
   val c=(URL("$BASE$path").openConnection() as HttpURLConnection).apply{

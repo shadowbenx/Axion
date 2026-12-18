@@ -32,6 +32,7 @@ android {
     }
     buildTypes {
         release {
+            isDebuggable = false
             isShrinkResources = true
             isMinifyEnabled = true
             if (!System.getenv("AXION_KEYSTORE_FILE").isNullOrEmpty()) {

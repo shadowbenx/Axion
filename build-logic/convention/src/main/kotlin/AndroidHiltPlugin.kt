@@ -18,6 +18,9 @@ class AndroidHiltPlugin : Plugin<Project> {
             dependencies {
                 "implementation"(libs.findLibrary("hilt").get())
                 "kapt"(libs.findLibrary("hilt.compiler").get())
+                // Hilt's KAPT processor otherwise loads an older Kotlin metadata reader.
+                // Keep this aligned with the Kotlin compiler version (2.3.0).
+                "kapt"("org.jetbrains.kotlin:kotlin-metadata-jvm:2.3.0")
             }
         }
     }

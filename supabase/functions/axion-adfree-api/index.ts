@@ -15,16 +15,13 @@ function headers(req: Request) {
     "Access-Control-Allow-Origin": ok ? (origin || "*") : "null",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-admin-api-key",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Vary": "Origin",
-    "Content-Type": "application/json",
+    "Vary": "Origin", "Content-Type": "application/json",
   };
 }
 function out(req: Request, status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: headers(req) });
 }
-function toHex(bytes: Uint8Array) {
-  return [...bytes].map(x => x.toString(16).padStart(2, "0")).join("");
-}
+function toHex(bytes: Uint8Array) { return [...bytes].map(x => x.toString(16).padStart(2, "0")).join(""); }
 async function hash(value: string) {
   return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
 }
@@ -32,8 +29,7 @@ function makeCode(length = 10) {
   let value = "";
   const ceiling = 256 - (256 % ALPHABET.length);
   while (value.length < length) {
-    const bytes = new Uint8Array(24);
-    crypto.getRandomValues(bytes);
+    const bytes = new Uint8Array(24); crypto.getRandomValues(bytes);
     for (const byte of bytes) {
       if (byte >= ceiling) continue;
       value += ALPHABET[byte % ALPHABET.length];
@@ -41,6 +37,10 @@ function makeCode(length = 10) {
     }
   }
   return value;
+}
+function makeAccessToken() { return toHex(crypto.getRandomValues(new Uint8Array(32))); }
+function validEmail(email: string) {
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 async function rpc(name: string, args: Record<string, unknown>) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
@@ -62,22 +62,10 @@ async function limited(req: Request, action: string, key: string, limit: number,
     p_limit: limit, p_window_seconds: windowSeconds,
   }) === true;
 }
-async function getDiscordId(req: Request): Promise<string | null> {
-  const match = (req.headers.get("authorization") ?? "").match(/^Bearer\s+(.+)$/i);
-  if (!match) return null;
-  const response = await fetch("https://discord.com/api/users/@me", {
-    headers: { Authorization: `Bearer ${match[1]}` },
-  });
-  if (!response.ok) return null;
-  const user = await response.json().catch(() => null);
-  return typeof user?.id === "string" && /^\d{15,22}$/.test(user.id) ? user.id : null;
-}
 async function signature(raw: string, supplied: string) {
   if (!PAYSTACK_SECRET_KEY || !supplied) return false;
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(PAYSTACK_SECRET_KEY),
-    { name: "HMAC", hash: "SHA-512" }, false, ["sign"],
-  );
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(PAYSTACK_SECRET_KEY),
+    { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
   const digest = toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw))));
   if (digest.length !== supplied.length) return false;
   let difference = 0;
@@ -96,32 +84,24 @@ async function paystack(path: string, body: unknown) {
 }
 
 async function initialize(req: Request) {
-  const discordId = await getDiscordId(req);
-  if (!discordId) return out(req, 401, { error: "Sign in with Discord first." });
-  if (!await limited(req, "adfree_initialize", discordId, 5, 3600))
-    return out(req, 429, { error: "Too many payment attempts. Try again later." });
-
   const body = await req.json().catch(() => ({}));
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const plan = "one_time";
   const currency = body.currency;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
-    return out(req, 400, { error: "Enter a valid email address." });
-  if (!["NGN", "USD"].includes(currency))
-    return out(req, 400, { error: "Choose a valid currency." });
+  if (!validEmail(email)) return out(req, 400, { error: "Enter a valid email address." });
+  if (!["NGN", "USD"].includes(currency)) return out(req, 400, { error: "Choose a valid currency." });
+  if (!await limited(req, "adfree_initialize", email, 5, 3600))
+    return out(req, 429, { error: "Too many payment attempts. Try again later." });
 
-  // Centralized one-time prices. NGN is in kobo; USD is in cents.
-  // To change the Nigerian test price later, update NGN_KOBO only.
+  const plan = "one_time";
   const ONE_TIME_PRICE = { NGN_KOBO: 10000, USD_CENTS: 200 } as const;
   const amount = currency === "NGN" ? ONE_TIME_PRICE.NGN_KOBO : ONE_TIME_PRICE.USD_CENTS;
   const reference = "axion_" + toHex(crypto.getRandomValues(new Uint8Array(16)));
   await rpc("axion_create_adfree_payment", {
-    p_reference: reference, p_amount: amount, p_currency: currency,
-    p_email: email, p_plan: plan, p_discord_user_id: discordId,
+    p_reference: reference, p_amount: amount, p_currency: currency, p_email: email, p_plan: plan,
   });
   const checkout = await paystack("/transaction/initialize", {
     email, amount, currency, reference,
-    metadata: { app: "AXION", plan, product: "ad_free", currency, discord_user_id: discordId },
+    metadata: { app: "AXION", plan, product: "ad_free", currency },
   });
   return out(req, 200, { success: true, authorization_url: checkout.authorization_url, reference, amount, currency, plan });
 }
@@ -132,20 +112,15 @@ async function webhook(req: Request) {
     return out(req, 401, { error: "Invalid Paystack signature." });
   const event = JSON.parse(raw);
 
-  // Revoke ad-free access only after Paystack confirms a refund is processed.
-  // Pending, processing, and failed refunds do not revoke the entitlement.
   if (event.event === "refund.processed") {
     const refund = event.data ?? {};
-    const transactionReference = typeof refund.transaction_reference === "string"
-      ? refund.transaction_reference.trim() : "";
-    const refundReference = typeof refund.refund_reference === "string"
-      ? refund.refund_reference.trim() : "";
+    const transactionReference = typeof refund.transaction_reference === "string" ? refund.transaction_reference.trim() : "";
+    const refundReference = typeof refund.refund_reference === "string" ? refund.refund_reference.trim() : "";
     if (!transactionReference) return out(req, 400, { error: "Refund transaction reference is missing." });
     const eventKey = `refund.processed:${transactionReference}:${refundReference || String(refund.amount ?? "unknown")}`;
     await rpc("axion_process_paystack_refund", {
       p_transaction_reference: transactionReference,
-      p_refund_reference: refundReference || null,
-      p_event_key: eventKey,
+      p_refund_reference: refundReference || null, p_event_key: eventKey,
     });
     return out(req, 200, { received: true, refund_processed: true });
   }
@@ -165,6 +140,7 @@ async function webhook(req: Request) {
     return out(req, 400, { error: "Paystack transaction verification failed." });
 
   const email = String(transaction?.customer?.email ?? "").trim().toLowerCase();
+  if (!validEmail(email)) return out(req, 400, { error: "Paystack customer email is invalid." });
   const code = makeCode(10);
   const codeHash = await hash(CODE_PEPPER + ":" + code);
   const shouldSend = await rpc("axion_process_adfree_payment", {
@@ -184,7 +160,7 @@ async function webhook(req: Request) {
       throw error;
     }
   } else {
-    // Backward-compatible webhook handling for purchases created by the legacy checkout.
+    // Preserve webhook compatibility for the pre-existing recovery-code purchase records.
     const legacyRows = await rpc("axion_get_purchase_v3", { p_reference: reference });
     const legacy = Array.isArray(legacyRows) ? legacyRows[0] : null;
     if (legacy && legacy.currency === transaction.currency && legacy.amount_kobo === transaction.amount &&
@@ -200,68 +176,57 @@ async function webhook(req: Request) {
 }
 
 async function verifyCode(req: Request) {
-  const discordId = await getDiscordId(req);
-  if (!discordId) return out(req, 401, { error: "Sign in with Discord first." });
-  if (!await limited(req, "adfree_verify_code", discordId, 5, 3600))
-    return out(req, 429, { error: "Too many attempts. Try again later." });
-
   const body = await req.json().catch(() => ({}));
   const reference = typeof body.payment_reference === "string" ? body.payment_reference.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
-  if (!/^axion_[a-f0-9]{32}$/.test(reference) ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      !/^[A-HJ-NP-Z2-9]{10}$/.test(code))
-    return out(req, 400, { error: "Enter your payment reference, checkout email and 10-character code." });
+  if (!/^axion_[a-f0-9]{32}$/.test(reference) || !validEmail(email) || !/^[A-HJ-NP-Z2-9]{10}$/.test(code))
+    return out(req, 400, { error: "Enter your payment reference, email and 10-character code." });
+  if (!await limited(req, "adfree_verify_code", email, 5, 3600))
+    return out(req, 429, { error: "Too many attempts. Try again later." });
 
-  const redeemed = await rpc("axion_redeem_adfree_code", {
+  const accessToken = makeAccessToken();
+  const redeemed = await rpc("axion_redeem_adfree_email_code", {
     p_reference: reference, p_email: email,
-    p_code_hash: await hash(CODE_PEPPER + ":" + code), p_discord_user_id: discordId,
+    p_code_hash: await hash(CODE_PEPPER + ":" + code),
+    p_access_token_hash: await hash(accessToken),
   });
-  if (redeemed !== true)
-    return out(req, 400, { error: "Code invalid, expired, already used, or payment not active for this Discord account." });
-  return out(req, 200, { success: true, ad_free_active: true });
+  if (redeemed !== true) return out(req, 400, { error: "Code invalid, expired, already used, or payment is not active for this email." });
+  return out(req, 200, { success: true, ad_free_active: true, access_token: accessToken, email });
 }
 
 async function linkLegacy(req: Request) {
-  const discordId = await getDiscordId(req);
-  if (!discordId) return out(req, 401, { error: "Sign in with Discord first." });
-  if (!await limited(req, "adfree_legacy_link", discordId, 5, 3600))
-    return out(req, 429, { error: "Too many recovery attempts. Try again later." });
   const body = await req.json().catch(() => ({}));
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const code = typeof body.recovery_code === "string" ? body.recovery_code.trim().toUpperCase() : "";
-  if (!/^[A-Z0-9-]{8,64}$/.test(code))
-    return out(req, 400, { error: "Enter a valid legacy recovery code." });
-  const candidates = [...new Set([
-    code,
-    code.replace(/-/g, ""),
-    code.toLowerCase(),
-    code.replace(/-/g, "").toLowerCase(),
-  ])];
+  if (!validEmail(email) || !/^[A-Z0-9-]{8,64}$/.test(code))
+    return out(req, 400, { error: "Enter a valid email address and legacy recovery code." });
+  if (!await limited(req, "adfree_legacy_link", email, 5, 3600))
+    return out(req, 429, { error: "Too many recovery attempts. Try again later." });
+  const accessToken = makeAccessToken();
+  const candidates = [...new Set([code, code.replace(/-/g, ""), code.toLowerCase(), code.replace(/-/g, "").toLowerCase()])];
   let linked = false;
   for (const candidate of candidates) {
-    linked = await rpc("axion_link_legacy_entitlement", {
-      p_recovery_hash: await hash(candidate), p_discord_user_id: discordId,
+    linked = await rpc("axion_link_legacy_email_entitlement", {
+      p_recovery_hash: await hash(candidate), p_email: email,
+      p_access_token_hash: await hash(accessToken),
     }) === true;
     if (linked) break;
   }
-  if (!linked)
-    return out(req, 400, { error: "That recovery code is invalid, expired, refunded, already linked, or this Discord account already has an entitlement." });
-  return out(req, 200, { success: true, ad_free_active: true });
+  if (!linked) return out(req, 400, { error: "Recovery code invalid, expired, refunded, already linked, or email already has an entitlement." });
+  return out(req, 200, { success: true, ad_free_active: true, access_token: accessToken, email });
 }
 
+function bearer(req: Request) {
+  return (req.headers.get("authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
+}
 async function status(req: Request) {
-  const discordId = await getDiscordId(req);
-  if (!discordId) return out(req, 401, { ad_free_active: false, error: "Sign in with Discord first." });
-  if (!await limited(req, "adfree_status", discordId, 120, 3600))
-    return out(req, 429, { ad_free_active: false });
-  const rows = await rpc("axion_adfree_entitlement_status", { p_discord_user_id: discordId });
+  const token = bearer(req);
+  if (!/^[a-f0-9]{64}$/.test(token)) return out(req, 401, { ad_free_active: false, error: "Verify your email to check ad-free access." });
+  if (!await limited(req, "adfree_status", token, 120, 3600)) return out(req, 429, { ad_free_active: false });
+  const rows = await rpc("axion_email_entitlement_status", { p_access_token_hash: await hash(token) });
   const row = Array.isArray(rows) ? rows[0] : null;
-  return out(req, 200, {
-    ad_free_active: row?.ad_free_active === true,
-    payment_reference: row?.payment_reference ?? null,
-    expires_at: row?.expires_at ?? null,
-  });
+  return out(req, 200, { ad_free_active: row?.ad_free_active === true, email: row?.email ?? null, payment_reference: row?.payment_reference ?? null });
 }
 
 async function revoke(req: Request) {
@@ -273,13 +238,9 @@ async function revoke(req: Request) {
   const body = await req.json().catch(() => ({}));
   const reference = typeof body.payment_reference === "string" ? body.payment_reference.trim() : null;
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : null;
-  const discordId = typeof body.discord_user_id === "string" ? body.discord_user_id.trim() : null;
   const reason = typeof body.reason === "string" ? body.reason.slice(0, 500) : null;
-  if ([reference, email, discordId].filter(Boolean).length !== 1)
-    return out(req, 400, { error: "Supply exactly one of payment_reference, email, or discord_user_id." });
-  const count = await rpc("axion_revoke_adfree", {
-    p_reference: reference, p_email: email, p_discord_user_id: discordId, p_reason: reason,
-  });
+  if ([reference, email].filter(Boolean).length !== 1) return out(req, 400, { error: "Supply exactly one of payment_reference or email." });
+  const count = await rpc("axion_revoke_adfree", { p_reference: reference, p_email: email, p_discord_user_id: null, p_reason: reason });
   return out(req, 200, { success: true, revoked_records: count });
 }
 

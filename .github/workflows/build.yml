@@ -1,6 +1,6 @@
 name: AXION Production Build
 
-# This workflow publishes only the production-signed APK as the primary artifact.
+# This workflow builds the production-signed APK for phone testing and uploads only that APK as a workflow artifact.
 # It deliberately fails rather than silently substituting a debug-signed APK.
 
 concurrency:

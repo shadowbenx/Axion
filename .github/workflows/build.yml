@@ -63,16 +63,24 @@ jobs:
           CERT="$("$BT/apksigner" verify --print-certs "$APK")"
           echo "$CERT"
           echo "$CERT" | grep -Eiq 'ea1c1887e2284a84b1f84f05837c8b5d7d5186a7f8f9910339437d9e31cad992'
+          if echo "$BADGING" | grep -q 'application-debuggable'; then
+            echo "::error::Release APK is debuggable; refusing to publish."
+            exit 1
+          fi
           mkdir -p release
           cp "$APK" release/AXION-1.1.6-production.apk
-          "$BT/apksigner" verify --verbose release/AXION-1.1.5-production.apk
+          SIGNATURE="$( "$BT/apksigner" verify --verbose release/AXION-1.1.6-production.apk )"
+          echo "$SIGNATURE"
+          echo "$SIGNATURE" | grep -F "Verified using v1 scheme: true"
+          echo "$SIGNATURE" | grep -F "Verified using v2 scheme: true"
+          echo "$SIGNATURE" | grep -F "Verified using v3 scheme: true"
 
       - name: Upload production release
         uses: actions/upload-artifact@v4
         with:
           name: AXION-1.1.6-PRODUCTION
           path: |
-            release/AXION-1.1.5-production.apk
+            release/AXION-1.1.6-production.apk
             app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 

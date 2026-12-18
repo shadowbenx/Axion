@@ -13,6 +13,7 @@ import java.net.URL
 internal object AxionAdFreeApi {
     private const val BASE =
         "https://bckornaslcedovpameyz.supabase.co/functions/v1/axion-adfree-api"
+    private const val PUBLISHABLE_KEY = "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0I"
 
 
     suspend fun initializePayment(email: String, plan: String, currency: String): JSONObject =
@@ -23,6 +24,7 @@ internal object AxionAdFreeApi {
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 15_000
                 connection.doOutput = true
+                connection.setRequestProperty("apikey", PUBLISHABLE_KEY)
                 connection.setRequestProperty("Content-Type", "application/json")
                 val payload = JSONObject().put("email", email).put("plan", plan).put("currency", currency)
                 connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
@@ -45,6 +47,7 @@ internal object AxionAdFreeApi {
                     connection.requestMethod = "GET"
                     connection.connectTimeout = 10_000
                     connection.readTimeout = 10_000
+                    connection.setRequestProperty("apikey", PUBLISHABLE_KEY)
                     connection.setRequestProperty("Authorization", "Bearer $discordOAuthAccessToken")
                     connection.setRequestProperty("Accept", "application/json")
                     if (connection.responseCode !in 200..299) return@withContext false

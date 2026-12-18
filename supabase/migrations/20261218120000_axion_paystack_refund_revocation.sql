@@ -39,8 +39,7 @@ begin
 
   update axion_private.purchases
     set refunded_at = coalesce(refunded_at, now()),
-        paystack_refund_id = coalesce(paystack_refund_id, p_refund_reference),
-        status = 'refunded'
+        paystack_refund_id = coalesce(paystack_refund_id, p_refund_reference)
     where paystack_reference = p_transaction_reference
     returning id into v_purchase_id;
 

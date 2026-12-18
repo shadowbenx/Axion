@@ -103,18 +103,17 @@ async function initialize(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const plan = body.plan;
+  const plan = "one_time";
   const currency = body.currency;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
     return out(req, 400, { error: "Enter a valid email address." });
-  if (!["monthly", "lifetime"].includes(plan) || !["NGN", "USD"].includes(currency))
-    return out(req, 400, { error: "Choose a valid plan and currency." });
+  if (!["NGN", "USD"].includes(currency))
+    return out(req, 400, { error: "Choose a valid currency." });
 
-  const prices: Record<string, Record<string, number>> = {
-    NGN: { monthly: 71000, lifetime: 305000 },
-    USD: { monthly: 51, lifetime: 219 },
-  };
-  const amount = prices[currency][plan];
+  // Centralized one-time prices. NGN is in kobo; USD is in cents.
+  // To change the Nigerian test price later, update NGN_KOBO only.
+  const ONE_TIME_PRICE = { NGN_KOBO: 10000, USD_CENTS: 200 } as const;
+  const amount = currency === "NGN" ? ONE_TIME_PRICE.NGN_KOBO : ONE_TIME_PRICE.USD_CENTS;
   const reference = "axion_" + toHex(crypto.getRandomValues(new Uint8Array(16)));
   await rpc("axion_create_adfree_payment", {
     p_reference: reference, p_amount: amount, p_currency: currency,

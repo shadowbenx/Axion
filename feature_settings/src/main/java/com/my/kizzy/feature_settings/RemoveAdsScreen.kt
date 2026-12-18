@@ -28,7 +28,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit, onDiscordOAuthRequested: (Activit
     val scope = rememberCoroutineScope()
     var oauthToken by remember { mutableStateOf(Prefs[Prefs.DISCORD_OAUTH_ACCESS_TOKEN, ""]) }
     var email by remember { mutableStateOf(Prefs[Prefs.PAYMENT_EMAIL, ""]) }
-    var plan by remember { mutableStateOf("monthly") }
+    var currency by remember { mutableStateOf("NGN") }
     var reference by remember { mutableStateOf(Prefs[Prefs.PAYMENT_PENDING_REFERENCE, ""]) }
     var code by remember { mutableStateOf("") }
     var recoveryCode by remember { mutableStateOf("") }
@@ -98,23 +98,24 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit, onDiscordOAuthRequested: (Activit
             }
 
             if (oauthToken.isNotBlank() && !adFreeActive) {
-                Text("Choose your existing checkout option", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Card { Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = plan == "monthly", onClick = { plan = "monthly" })
-                    Column(Modifier.weight(1f)) { Text("Monthly", fontWeight = FontWeight.SemiBold); Text("One-time payment • manual renewal") }
-                    Text("₦710", fontWeight = FontWeight.Bold)
-                } }
-                Card { Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = plan == "lifetime", onClick = { plan = "lifetime" })
-                    Column(Modifier.weight(1f)) { Text("Lifetime", fontWeight = FontWeight.SemiBold); Text("One payment • no renewal") }
-                    Text("₦3,050", fontWeight = FontWeight.Bold)
+                Text("One-time ad-free purchase", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("One payment. No monthly or lifetime plans, and no recurring charges.")
+                Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = currency == "NGN", onClick = { currency = "NGN" })
+                        Column(Modifier.weight(1f)) { Text("Nigeria (NGN)", fontWeight = FontWeight.SemiBold); Text("₦100 • temporary test price") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = currency == "USD", onClick = { currency = "USD" })
+                        Column(Modifier.weight(1f)) { Text("International (USD)", fontWeight = FontWeight.SemiBold); Text("$2.00 • one-time") }
+                    }
                 } }
                 OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Email for your Paystack receipt") }, singleLine = true)
                 Button(onClick = {
                     scope.launch {
                         loading = true
                         try {
-                            val result = AxionAdFreeApi.initializePayment(oauthToken, email.trim().lowercase(), plan, "NGN")
+                            val result = AxionAdFreeApi.initializePayment(oauthToken, email.trim().lowercase(), "one_time", currency)
                             reference = result.optString("reference")
                             val checkout = result.optString("authorization_url")
                             if (reference.isBlank() || checkout.isBlank()) error("Payment service returned incomplete checkout details.")

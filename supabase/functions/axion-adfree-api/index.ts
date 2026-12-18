@@ -195,25 +195,51 @@ async function verifyCode(req: Request) {
   return out(req, 200, { success: true, ad_free_active: true, access_token: accessToken, email });
 }
 
-async function linkLegacy(req: Request) {
+async function requestLegacyCode(req: Request) {
   const body = await req.json().catch(() => ({}));
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const code = typeof body.recovery_code === "string" ? body.recovery_code.trim().toUpperCase() : "";
-  if (!validEmail(email) || !/^[A-Z0-9-]{8,64}$/.test(code))
+  const recoveryCode = typeof body.recovery_code === "string" ? body.recovery_code.trim().toUpperCase() : "";
+  if (!validEmail(email) || !/^[A-Z0-9-]{8,64}$/.test(recoveryCode))
     return out(req, 400, { error: "Enter a valid email address and legacy recovery code." });
   if (!await limited(req, "adfree_legacy_link", email, 5, 3600))
     return out(req, 429, { error: "Too many recovery attempts. Try again later." });
+  const candidates = [...new Set([recoveryCode, recoveryCode.replace(/-/g, ""), recoveryCode.toLowerCase(), recoveryCode.replace(/-/g, "").toLowerCase()])];
+  const code = makeCode(10);
+  const codeHash = await hash(CODE_PEPPER + ":" + code);
+  let issued = false;
+  for (const candidate of candidates) {
+    issued = await rpc("axion_issue_legacy_email_code", {
+      p_recovery_hash: await hash(candidate), p_email: email, p_code_hash: codeHash,
+      p_expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    }) === true;
+    if (issued) break;
+  }
+  if (!issued) return out(req, 400, { error: "Recovery code invalid, expired, refunded, already linked, or email does not match the existing purchase." });
+  await sendVerificationEmail({ to: email, code });
+  return out(req, 200, { success: true, message: "A verification code was sent to your email." });
+}
+
+async function linkLegacy(req: Request) {
+  const body = await req.json().catch(() => ({}));
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const recoveryCode = typeof body.recovery_code === "string" ? body.recovery_code.trim().toUpperCase() : "";
+  const emailCode = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+  if (!validEmail(email) || !/^[A-Z0-9-]{8,64}$/.test(recoveryCode) || !/^[A-HJ-NP-Z2-9]{10}$/.test(emailCode))
+    return out(req, 400, { error: "Enter your email, recovery code and 10-character email verification code." });
+  if (!await limited(req, "adfree_legacy_verify", email, 5, 3600))
+    return out(req, 429, { error: "Too many verification attempts. Try again later." });
   const accessToken = makeAccessToken();
-  const candidates = [...new Set([code, code.replace(/-/g, ""), code.toLowerCase(), code.replace(/-/g, "").toLowerCase()])];
+  const candidates = [...new Set([recoveryCode, recoveryCode.replace(/-/g, ""), recoveryCode.toLowerCase(), recoveryCode.replace(/-/g, "").toLowerCase()])];
   let linked = false;
   for (const candidate of candidates) {
     linked = await rpc("axion_link_legacy_email_entitlement", {
       p_recovery_hash: await hash(candidate), p_email: email,
+      p_code_hash: await hash(CODE_PEPPER + ":" + emailCode),
       p_access_token_hash: await hash(accessToken),
     }) === true;
     if (linked) break;
   }
-  if (!linked) return out(req, 400, { error: "Recovery code invalid, expired, refunded, already linked, or email already has an entitlement." });
+  if (!linked) return out(req, 400, { error: "Recovery or email code invalid, expired, already used, or the legacy purchase is no longer active." });
   return out(req, 200, { success: true, ad_free_active: true, access_token: accessToken, email });
 }
 
@@ -251,6 +277,7 @@ Deno.serve(async (req: Request) => {
     if (path.endsWith("/webhooks/paystack") && req.method === "POST") return await webhook(req);
     if (path.endsWith("/payments/initialize") && req.method === "POST") return await initialize(req);
     if (path.endsWith("/verify-code") && req.method === "POST") return await verifyCode(req);
+    if (path.endsWith("/legacy/request-code") && req.method === "POST") return await requestLegacyCode(req);
     if (path.endsWith("/legacy/link") && req.method === "POST") return await linkLegacy(req);
     if (path.endsWith("/entitlement/status") && req.method === "GET") return await status(req);
     if (path.endsWith("/admin/revoke") && req.method === "POST") return await revoke(req);

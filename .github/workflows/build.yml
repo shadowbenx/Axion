@@ -34,9 +34,9 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.m2/repository
-          key: \${{ runner.os }}-axion-deps-\${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.lockfile', '**/gradle/libs.versions.toml', '**/pom.xml', '**/mvnw') }}
+          key: ${{ runner.os }}-axion-deps-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.lockfile', '**/gradle/libs.versions.toml', '**/pom.xml', '**/mvnw') }}
           restore-keys: |
-            \${{ runner.os }}-axion-deps-
+            ${{ runner.os }}-axion-deps-
 
       - name: Require production signing key
         env:

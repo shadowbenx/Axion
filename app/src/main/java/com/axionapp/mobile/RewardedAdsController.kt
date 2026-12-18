@@ -113,7 +113,7 @@ internal object RewardedAdsController {
             connectTimeout = 8_000
             readTimeout = 8_000
             doOutput = true
-            setRequestProperty("apikey", "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0")
+            setRequestProperty("apikey", "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0I")
             setRequestProperty("Content-Type", "application/json")
         }
         try {

@@ -8,7 +8,7 @@ import java.net.URL
 
 internal object AxionPaymentApi {
     private const val BASE_URL = "https://bckornaslcedovpameyz.supabase.co"
-    private const val PUBLISHABLE_KEY = "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0"
+    private const val PUBLISHABLE_KEY = "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0I"
 
     suspend fun initialize(email: String, plan: String) =
         post("axion-payment-initialize", JSONObject().put("email", email).put("plan", plan))

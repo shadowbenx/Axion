@@ -17,6 +17,7 @@ android {
             .orElse(providers.environmentVariable("DISCORD_CLIENT_ID"))
             .getOrElse("")
         buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordClientId\"")
+        manifestPlaceholders["discordRedirectScheme"] = "discord-$discordClientId"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

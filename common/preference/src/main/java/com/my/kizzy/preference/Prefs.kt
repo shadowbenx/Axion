@@ -155,6 +155,7 @@ object Prefs {
     const val DISCORD_OAUTH_ACCESS_TOKEN = "discord_oauth_access_token"
     const val DISCORD_OAUTH_REFRESH_TOKEN = "discord_oauth_refresh_token"
     const val DISCORD_OAUTH_EXPIRES_AT = "discord_oauth_expires_at"
+    const val DISCORD_OAUTH_CLIENT_ID = "discord_oauth_client_id"
     const val DISCORD_OAUTH_STATE = "discord_oauth_state"
     const val DISCORD_OAUTH_VERIFIER = "discord_oauth_verifier"
     const val AD_FREE_SERVER_ACTIVE = "ad_free_server_active"

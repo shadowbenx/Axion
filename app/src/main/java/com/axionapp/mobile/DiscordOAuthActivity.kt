@@ -35,7 +35,7 @@ class DiscordOAuthActivity : Activity() {
 
     private fun beginAuthorization() {
         val clientId = BuildConfig.DISCORD_CLIENT_ID.trim()
-        if (clientId.isEmpty()) {
+        if (clientId.isEmpty() || clientId == "YOUR_DISCORD_CLIENT_ID") {
             Toast.makeText(this, "Discord OAuth Client ID is not configured yet.", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -46,11 +46,12 @@ class DiscordOAuthActivity : Activity() {
             MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),
             Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
         )
+        Prefs[Prefs.DISCORD_OAUTH_CLIENT_ID] = clientId
         Prefs[Prefs.DISCORD_OAUTH_STATE] = state
         Prefs[Prefs.DISCORD_OAUTH_VERIFIER] = verifier
         val authorize = Uri.parse("https://discord.com/oauth2/authorize").buildUpon()
             .appendQueryParameter("client_id", clientId)
-            .appendQueryParameter("redirect_uri", REDIRECT_URI)
+            .appendQueryParameter("redirect_uri", redirectUri())
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("scope", "identify")
             .appendQueryParameter("code_challenge", challenge)
@@ -61,7 +62,7 @@ class DiscordOAuthActivity : Activity() {
     }
 
     private fun handleCallback(uri: Uri?) {
-        if (uri == null || uri.scheme != "com.axionapp.mobile" || uri.host != "discord-oauth" || uri.path != "/callback") {
+        if (uri == null || uri.scheme != "discord-${BuildConfig.DISCORD_CLIENT_ID.trim()}" || !uri.host.isNullOrEmpty() || uri.path != "/authorize/callback") {
             finishWithError("Invalid Discord OAuth callback."); return
         }
         val expected = Prefs[Prefs.DISCORD_OAUTH_STATE, ""]
@@ -98,7 +99,7 @@ class DiscordOAuthActivity : Activity() {
             "client_id" to BuildConfig.DISCORD_CLIENT_ID.trim(),
             "grant_type" to "authorization_code",
             "code" to code,
-            "redirect_uri" to REDIRECT_URI,
+            "redirect_uri" to redirectUri(),
             "code_verifier" to verifier
         ).joinToString("&") { (key, value) ->
             "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
@@ -131,5 +132,5 @@ class DiscordOAuthActivity : Activity() {
         return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
     }
 
-    companion object { const val REDIRECT_URI = "com.axionapp.mobile://discord-oauth/callback" }
+    private fun redirectUri(): String = "discord-${BuildConfig.DISCORD_CLIENT_ID.trim()}:/authorize/callback"
 }

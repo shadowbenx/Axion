@@ -13,11 +13,6 @@ android {
         applicationId = "com.axionapp.mobile"
         versionCode = libs.versions.version.code.get().toInt()
         versionName = libs.versions.version.name.get()
-        val discordClientId = providers.gradleProperty("DISCORD_CLIENT_ID")
-            .orElse(providers.environmentVariable("DISCORD_CLIENT_ID"))
-            .getOrElse("962990036020756480")
-        buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordClientId\"")
-        manifestPlaceholders["discordRedirectScheme"] = "discord-$discordClientId"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

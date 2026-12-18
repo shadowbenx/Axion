@@ -7,6 +7,8 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import com.my.kizzy.preference.Prefs
+import com.my.kizzy.feature_settings.AxionAdFreeApi
+import kotlinx.coroutines.runBlocking
 import com.unity3d.mediation.LevelPlay
 import com.unity3d.mediation.LevelPlayAdError
 import com.unity3d.mediation.LevelPlayAdInfo
@@ -17,10 +19,6 @@ import com.unity3d.mediation.LevelPlayInitRequest
 import com.unity3d.mediation.rewarded.LevelPlayReward
 import com.unity3d.mediation.rewarded.LevelPlayRewardedAd
 import com.unity3d.mediation.rewarded.LevelPlayRewardedAdListener
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.time.Instant
 
 /**
  * Rewarded-ad coordinator backed by LevelPlay mediation.
@@ -56,10 +54,10 @@ internal object RewardedAdsController {
         val applicationContext = context.applicationContext
         appContext = applicationContext
 
-        val savedAccessToken = Prefs[Prefs.ACCESS_TOKEN, ""]
-
-        if (savedAccessToken.isBlank()) {
+        val accessToken = Prefs[Prefs.ACCESS_TOKEN, ""]
+        if (accessToken.isBlank()) {
             // A local flag is only a cache, never proof of purchase.
+            Prefs[Prefs.AD_FREE_SERVER_ACTIVE] = false
             Prefs[Prefs.AD_FREE_LIFETIME] = false
             Prefs[Prefs.AD_FREE_UNTIL] = 0L
             initializeLevelPlay(applicationContext)
@@ -69,28 +67,20 @@ internal object RewardedAdsController {
         if (entitlementRefreshInProgress) return
         entitlementRefreshInProgress = true
 
-        // Reconcile saved purchases before deciding whether ads should load.
+        // Reconcile the email-linked entitlement with the backend before deciding whether ads load.
         Thread {
-            var accessToken = savedAccessToken
             try {
-                if (accessToken.isNotBlank()) {
-                    val status = postEntitlementFunction(
-                        "axion-entitlement-status",
-                        JSONObject().put("access_token", accessToken)
-                    )
-                    if (status.optBoolean("active")) {
-                        applyServerEntitlement(status)
-                    } else {
-                        // Only a positive server response may keep ad-free access enabled.
-                        Prefs[Prefs.AD_FREE_LIFETIME] = false
-                        Prefs[Prefs.AD_FREE_UNTIL] = 0L
-                    }
-                } else {
+                val status = runBlocking { AxionAdFreeApi.entitlementStatus(accessToken) }
+                val active = status.optBoolean("ad_free_active", false)
+                Prefs[Prefs.AD_FREE_SERVER_ACTIVE] = active
+                if (!active) {
+                    Prefs.remove(Prefs.ACCESS_TOKEN)
                     Prefs[Prefs.AD_FREE_LIFETIME] = false
                     Prefs[Prefs.AD_FREE_UNTIL] = 0L
                 }
             } catch (error: Exception) {
                 // Fail closed: a stale local preference must not grant a paid entitlement.
+                Prefs[Prefs.AD_FREE_SERVER_ACTIVE] = false
                 Prefs[Prefs.AD_FREE_LIFETIME] = false
                 Prefs[Prefs.AD_FREE_UNTIL] = 0L
                 Log.w(TAG, "Could not confirm ad-free entitlement with the server; using ads", error)
@@ -104,56 +94,6 @@ internal object RewardedAdsController {
                 }
             }
         }.start()
-    }
-
-    private fun postEntitlementFunction(function: String, body: JSONObject): JSONObject {
-        val connection = (URL("https://bckornaslcedovpameyz.supabase.co/functions/v1/$function")
-            .openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 8_000
-            readTimeout = 8_000
-            doOutput = true
-            setRequestProperty("apikey", "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0")
-            setRequestProperty("Content-Type", "application/json")
-        }
-        try {
-            connection.outputStream.use {
-                it.write(body.toString().toByteArray(Charsets.UTF_8))
-            }
-            val responseCode = connection.responseCode
-            val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (responseCode !in 200..299) {
-                throw IllegalStateException("Entitlement service returned HTTP $responseCode")
-            }
-            return if (response.isBlank()) JSONObject() else JSONObject(response)
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun applyServerEntitlement(result: JSONObject) {
-        if (result.optBoolean("success") || result.optBoolean("active")) {
-            val plan = result.optString("plan")
-            val expiresAt = result.optString("expires_at")
-            val expiry = try {
-                if (expiresAt.isNotBlank() && expiresAt != "null") {
-                    Instant.parse(expiresAt).toEpochMilli()
-                } else {
-                    0L
-                }
-            } catch (_: Exception) {
-                0L
-            }
-            Prefs[Prefs.AD_FREE_LIFETIME] = plan == "lifetime"
-            Prefs[Prefs.AD_FREE_UNTIL] = if (plan == "lifetime") 0L else expiry
-            return
-        }
-
-        if (result.has("active") && !result.isNull("active") && !result.optBoolean("active")) {
-            Prefs[Prefs.AD_FREE_LIFETIME] = false
-            Prefs[Prefs.AD_FREE_UNTIL] = 0L
-        }
     }
 
     private fun initializeLevelPlay(context: Context) {

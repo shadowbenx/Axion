@@ -10,7 +10,7 @@ export async function sendVerificationEmail({ to, code }: { to: string; code: st
       sender: { email: sender, name: senderName }, to: [{ email: to }],
       subject: "Your AXION ad-free verification code",
       textContent: `Your AXION verification code is ${code}. It expires in 15 minutes and can only be used once. If you did not make this purchase, ignore this email.`,
-      htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;background:#100d1a;color:#fff;border-radius:16px"><h1 style="color:#a78bfa">Your AXION verification code</h1><p>Enter this code in AXION while signed in with Discord:</p><div style="font-size:30px;font-weight:700;letter-spacing:6px;padding:18px;background:#211a32;border-radius:12px;text-align:center">${code}</div><p>This code expires in <b>15 minutes</b> and can only be used once.</p><p style="color:#aaa;font-size:12px">If you did not make this purchase, ignore this email.</p></div>`,
+      htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;background:#100d1a;color:#fff;border-radius:16px"><h1 style="color:#a78bfa">Your AXION verification code</h1><p>Enter this code in AXION to activate your email-linked ad-free access:</p><div style="font-size:30px;font-weight:700;letter-spacing:6px;padding:18px;background:#211a32;border-radius:12px;text-align:center">${code}</div><p>This code expires in <b>15 minutes</b> and can only be used once.</p><p style="color:#aaa;font-size:12px">If you did not make this purchase, ignore this email.</p></div>`,
     }),
   });
   if (!response.ok) {

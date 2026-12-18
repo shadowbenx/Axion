@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.coil.svg)
     implementation(libs.android.svg)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.activity.compose)
 
     implementation(projects.color)
     implementation(projects.theme)

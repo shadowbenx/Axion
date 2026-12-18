@@ -314,7 +314,7 @@ private fun shareRecap(context: Context, recap: WeeklyRecap, period: RecapPeriod
         paint.color = color
         paint.textSize = size
         paint.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
-        canvas.drawPdfText(value, x, y, paint)
+        canvas.drawText(value, x, y, paint)
     }
 
     for (pageIndex in 0 until pageCount) {
@@ -325,19 +325,19 @@ private fun shareRecap(context: Context, recap: WeeklyRecap, period: RecapPeriod
         paint.color = panel
         canvas.drawRoundRect(RectF(24f, 24f, 588f, 768f), 22f, 22f, paint)
         drawPdfText(canvas, paint, "AXION", 54f, 82f, 30f, accent, true)
-        drawPdfText(canvas, "${period.label.uppercase()} SCREEN-TIME RECAP", 54f, 112f, 13f, muted, true)
-        drawPdfText(canvas, if (period == RecapPeriod.DAILY) "TODAY" else "LAST 7 DAYS", 54f, 180f, 13f, muted, true)
-        drawPdfText(canvas, UsageRecap.formatDuration(recap.totalMillis), 54f, 238f, 42f, white, true)
-        drawPdfText(canvas, "Daily average  •  ${UsageRecap.formatDuration(recap.dailyAverageMillis)}", 54f, 270f, 14f, muted)
-        drawPdfText(canvas, "APP USAGE", 54f, 330f, 14f, muted, true)
+        drawPdfText(canvas, paint, "${period.label.uppercase()} SCREEN-TIME RECAP", 54f, 112f, 13f, muted, true)
+        drawPdfText(canvas, paint, if (period == RecapPeriod.DAILY) "TODAY" else "LAST 7 DAYS", 54f, 180f, 13f, muted, true)
+        drawPdfText(canvas, paint, UsageRecap.formatDuration(recap.totalMillis), 54f, 238f, 42f, white, true)
+        drawPdfText(canvas, paint, "Daily average  •  ${UsageRecap.formatDuration(recap.dailyAverageMillis)}", 54f, 270f, 14f, muted)
+        drawPdfText(canvas, paint, "APP USAGE", 54f, 330f, 14f, muted, true)
 
         val first = pageIndex * rowsPerPage
         val last = minOf(first + rowsPerPage, recap.topApps.size)
         var y = 380f
         for (index in first until last) {
             val app = recap.topApps[index]
-            drawPdfText(canvas, "${index + 1}. ${app.label.take(28)}", 54f, y, 15f, white, true)
-            drawPdfText(canvas, UsageRecap.formatDuration(app.millis), 460f, y, 14f, accent, true)
+            drawPdfText(canvas, paint, "${index + 1}. ${app.label.take(28)}", 54f, y, 15f, white, true)
+            drawPdfText(canvas, paint, UsageRecap.formatDuration(app.millis), 460f, y, 14f, accent, true)
             val ratio = app.millis.toFloat() / (recap.topApps.firstOrNull()?.millis ?: 1L).coerceAtLeast(1L)
             paint.color = android.graphics.Color.rgb(65, 53, 88)
             canvas.drawRoundRect(RectF(54f, y + 10f, 558f, y + 17f), 4f, 4f, paint)
@@ -345,7 +345,7 @@ private fun shareRecap(context: Context, recap: WeeklyRecap, period: RecapPeriod
             canvas.drawRoundRect(RectF(54f, y + 10f, 54f + 504f * ratio.coerceIn(0f, 1f), y + 17f), 4f, 4f, paint)
             y += 48f
         }
-        drawPdfText(canvas, "axion.site.je  •  © 2026 AXION", 54f, 735f, 11f, muted)
+        drawPdfText(canvas, paint, "axion.site.je  •  © 2026 AXION", 54f, 735f, 11f, muted)
         document.finishPage(page)
     }
 

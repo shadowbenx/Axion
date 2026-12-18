@@ -21,6 +21,11 @@ android {
     // Release signing: values come from the environment (set by the GitHub Actions release workflow).
     signingConfigs {
         create("axionRelease") {
+            // Explicitly enable all APK signature schemes required by release verification.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+
             val keystorePath = System.getenv("AXION_KEYSTORE_FILE")
             if (!keystorePath.isNullOrEmpty()) {
                 storeFile = file(keystorePath)
@@ -32,6 +37,7 @@ android {
     }
     buildTypes {
         release {
+            isDebuggable = false
             isShrinkResources = true
             isMinifyEnabled = true
             if (!System.getenv("AXION_KEYSTORE_FILE").isNullOrEmpty()) {

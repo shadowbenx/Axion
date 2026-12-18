@@ -1,7 +1,8 @@
 const URL0=Deno.env.get("SUPABASE_URL")!;
 const KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const RESEND=Deno.env.get("RESEND_API_KEY")!;
-const FROM=Deno.env.get("AXION_EMAIL_FROM")!;
+const BREVO=Deno.env.get("BREVO_API_KEY")!;
+const FROM=Deno.env.get("EMAIL_FROM")??Deno.env.get("AXION_EMAIL_FROM")??"";
+const FROM_NAME=Deno.env.get("EMAIL_FROM_NAME")??"AXION";
 const PEPPER=Deno.env.get("AXION_OTP_PEPPER")!;
 const PAY=Deno.env.get("PAYSTACK_SECRET_KEY")!;
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
@@ -24,7 +25,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return out(405,{error:"Method not allowed"});
  try{
-  if(![URL0,KEY,RESEND,FROM,PEPPER,PAY].every(Boolean))return out(503,{error:"Payment email verification is not configured."});
+  if(![URL0,KEY,BREVO,FROM,PEPPER,PAY].every(Boolean))return out(503,{error:"Payment email verification is not configured."});
   const body=await req.json();const action=body.action;
   const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
   const reference=typeof body.reference==="string"?body.reference.trim():"";
@@ -37,8 +38,8 @@ Deno.serve(async(req:Request)=>{
    await rpc("axion_cleanup_expired_email_verifications",{});
    const code=randomCode();const codeHash=await hash(PEPPER+":"+code);
    await rpc("axion_store_email_code",{p_email:email,p_code_hash:codeHash});
-   const send=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${RESEND}`,"Content-Type":"application/json"},body:JSON.stringify({from:FROM,to:[email],subject:"Your AXION payment verification code",text:`Your AXION payment verification code is ${code}. It expires in 10 minutes and can only be used once. If you did not make this payment, ignore this email.`,html:`<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;background:#100d1a;color:#fff;border-radius:16px"><h1 style="color:#a78bfa">Confirm your AXION payment</h1><p>Enter this code in AXION to verify your Paystack payment:</p><div style="font-size:30px;font-weight:700;letter-spacing:6px;padding:18px;background:#211a32;border-radius:12px;text-align:center">${code}</div><p>This code expires in <b>10 minutes</b> and can only be used once.</p><p style="color:#aaa;font-size:12px">If you did not make this payment, ignore this email.</p></div>`})});
-   if(!send.ok){console.error("Resend rejected email",send.status);return out(502,{error:"Could not send the verification email. Try again shortly."});}
+   const send=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":BREVO,"Content-Type":"application/json","accept":"application/json"},body:JSON.stringify({sender:{email:FROM,name:FROM_NAME},to:[{email}],subject:"Your AXION payment verification code",textContent:`Your AXION payment verification code is ${code}. It expires in 10 minutes and can only be used once. If you did not make this payment, ignore this email.`,htmlContent:`<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;background:#100d1a;color:#fff;border-radius:16px"><h1 style="color:#a78bfa">Confirm your AXION payment</h1><p>Enter this code in AXION to verify your Paystack payment:</p><div style="font-size:30px;font-weight:700;letter-spacing:6px;padding:18px;background:#211a32;border-radius:12px;text-align:center">${code}</div><p>This code expires in <b>10 minutes</b> and can only be used once.</p><p style="color:#aaa;font-size:12px">If you did not make this payment, ignore this email.</p></div>`})});
+   if(!send.ok){console.error("Brevo rejected legacy email",send.status);return out(502,{error:"Could not send the verification email. Try again shortly."});}
    return out(200,{success:true,expires_in_seconds:600});
   }
   if(action==="verify_payment"){

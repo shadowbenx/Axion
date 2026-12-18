@@ -26,7 +26,17 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: gradle
+ 
+      - name: Cache Gradle and Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: \${{ runner.os }}-axion-deps-\${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.lockfile', '**/gradle/libs.versions.toml', '**/pom.xml', '**/mvnw') }}
+          restore-keys: |
+            \${{ runner.os }}-axion-deps-
 
       - name: Require production signing key
         env:
@@ -48,8 +58,32 @@ jobs:
           AXION_KEY_ALIAS: axion
         run: |
           chmod +x gradlew
-          set -o pipefail
-          ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          set -uo pipefail
+          rm -f build.log
+          max_attempts=5
+          for attempt in $(seq 1 "$max_attempts"); do
+            echo "===== Production build attempt $attempt/$max_attempts =====" | tee -a build.log
+            if ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace --max-workers=2 2>&1 | tee -a build.log; then
+              echo "Gradle production build succeeded on attempt $attempt."
+              exit 0
+            else
+              status=$?
+            fi
+
+            if ! grep -Eiq 'HTTP[ /]429|status code 429|Too Many Requests|HTTP[ /]5[0-9][0-9]|status code 5[0-9][0-9]|timed out|timeout|temporary failure|connection reset|connection refused|Could not GET|UnknownHostException' build.log; then
+              echo "::error::Build failed for a non-transient reason; not retrying."
+              exit "$status"
+            fi
+
+            if [ "$attempt" -eq "$max_attempts" ]; then
+              echo "::error::Build still failing after $max_attempts attempts due to transient repository/network errors."
+              exit "$status"
+            fi
+            delay=$((15 * (2 ** (attempt - 1))))
+            if [ "$delay" -gt 120 ]; then delay=120; fi
+            echo "Transient dependency/network failure detected. Retrying in ${delay}s..."
+            sleep "$delay"
+          done
 
       - name: Re-sign and verify production APK
         env:

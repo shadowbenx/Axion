@@ -1,10 +1,10 @@
 [versions]
-# Production test build 1.1.5 (versionCode 22)
+# AXION release 1.1.6 (upgrade-compatible versionCode 24)
 # project level
 gradle = "8.13.2"
 kotlin = "2.3.0"
-version-name = "1.1.5"
-version-code = "22"
+version-name = "1.1.6"
+version-code = "24"
 
 # app level
 accompanist = "0.31.0-alpha"
@@ -111,4 +111,3 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 
 [bundles]
 network-ktor = ["ktor-core", "ktor-client-cio", "ktor-kotlinx-serialization"]
-

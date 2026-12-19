@@ -1,7 +1,11 @@
 package com.my.kizzy.feature_settings
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,10 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import com.my.kizzy.preference.Prefs
 import kotlinx.coroutines.launch
-import java.time.Instant
 
+@SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RemoveAdsScreen(onBackPressed: () -> Unit) {
@@ -26,8 +32,10 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf(Prefs[Prefs.PAYMENT_EMAIL, ""]) }
     var confirmed by remember { mutableStateOf(false) }
-    var plan by remember { mutableStateOf("monthly") }
+    var priceRegion by remember { mutableStateOf("ng") }
     var reference by remember { mutableStateOf(Prefs[Prefs.PAYMENT_PENDING_REFERENCE, ""]) }
+    var checkoutUrl by remember { mutableStateOf(Prefs[Prefs.PAYMENT_CHECKOUT_URL, ""]) }
+    var showCheckout by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var codeSent by remember { mutableStateOf(false) }
@@ -36,14 +44,13 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     var success by remember { mutableStateOf(false) }
 
     fun apply(result: org.json.JSONObject) {
-        val selected = result.optString("plan", "monthly")
-        val expiry = try { result.optString("expires_at").takeIf { it.isNotBlank() && it != "null" }?.let { Instant.parse(it).toEpochMilli() } ?: 0L } catch (_: Exception) { 0L }
-        Prefs[Prefs.AD_FREE_LIFETIME] = selected == "lifetime"
-        Prefs[Prefs.AD_FREE_UNTIL] = if (selected == "lifetime") 0L else expiry
+        Prefs[Prefs.AD_FREE_LIFETIME] = true
+        Prefs[Prefs.AD_FREE_UNTIL] = 0L
         result.optString("access_token").takeIf { it.isNotBlank() }?.let { Prefs[Prefs.ACCESS_TOKEN] = it }
         Prefs.remove(Prefs.PAYMENT_PENDING_REFERENCE)
         Prefs.remove(Prefs.PAYMENT_CHECKOUT_URL)
         reference = ""
+        checkoutUrl = ""
         code = ""
         token = ""
         codeSent = false
@@ -116,52 +123,77 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 }
             }
             Text("Choose your plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Card { Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = plan == "monthly", onClick = { plan = "monthly" })
-                Column(Modifier.weight(1f)) { Text("Monthly", fontWeight = FontWeight.SemiBold); Text("One-time payment • manual renewal") }
-                Text("₦710", fontWeight = FontWeight.Bold)
-            } }
-            Card { Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = plan == "lifetime", onClick = { plan = "lifetime" })
-                Column(Modifier.weight(1f)) { Text("Lifetime", fontWeight = FontWeight.SemiBold); Text("One payment • no renewal") }
-                Text("₦3,050", fontWeight = FontWeight.Bold)
-            } }
-            OutlinedTextField(value = email, onValueChange = { email = it; confirmed = false; codeSent = false; code = ""; token = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Email for your Paystack receipt") }, singleLine = true)
+            Card {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = priceRegion == "ng", onClick = { priceRegion = "ng" })
+                    Column(Modifier.weight(1f)) {
+                        Text("Lifetime access — Nigeria", fontWeight = FontWeight.SemiBold)
+                        Text("One-time payment • permanent ad-free access • no renewal")
+                    }
+                    Text("₦100", fontWeight = FontWeight.Bold)
+                }
+            }
+            Card {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = priceRegion == "intl", onClick = { priceRegion = "intl" })
+                    Column(Modifier.weight(1f)) {
+                        Text("Lifetime access — International", fontWeight = FontWeight.SemiBold)
+                        Text("One-time payment • no renewal")
+                    }
+                    Text("$2.10", fontWeight = FontWeight.Bold)
+                }
+            }
+            OutlinedTextField(value = email, onValueChange = {
+                email = it
+                confirmed = false
+                codeSent = false
+                code = ""
+                token = ""
+            }, modifier = Modifier.fillMaxWidth(), label = { Text("Email for your Paystack receipt") }, singleLine = true)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
                 Text("I confirm this is the email address I will use at Paystack.")
             }
             Text("Double-check your email before continuing. The verification code goes to the email used for the Paystack payment.")
-            Text("Each checkout is a one-time charge. Monthly access does not renew automatically. Completed payments are final except where a refund is required by applicable law.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Both options are one-time payments for permanent ad-free access. There are no subscriptions, expiry dates, or automatic renewals. Completed payments are final except where a refund is required by applicable law.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = {
                 scope.launch {
                     loading = true
                     try {
-                        val result = AxionPaymentApi.initialize(email.trim().lowercase(), plan)
+                        val result = AxionPaymentApi.initialize(email.trim().lowercase(), priceRegion)
                         val checkout = result.optString("authorization_url")
                         reference = result.optString("reference")
                         if (checkout.isBlank() || reference.isBlank()) error("Payment service returned incomplete checkout details.")
+                        checkoutUrl = checkout
                         Prefs[Prefs.PAYMENT_PENDING_REFERENCE] = reference
                         Prefs[Prefs.PAYMENT_CHECKOUT_URL] = checkout
                         Prefs[Prefs.PAYMENT_EMAIL] = email.trim().lowercase()
-                        codeSent = false; code = ""; token = ""
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkout)))
+                        codeSent = false
+                        code = ""
+                        token = ""
+                        showCheckout = true
                     } catch (e: Exception) { message = e.message ?: "Could not start Paystack checkout." }
                     finally { loading = false }
                 }
             }, modifier = Modifier.fillMaxWidth(), enabled = !loading && confirmed && email.contains("@") && email.contains(".")) {
-                Text(if (loading) "Please wait…" else "Continue to Paystack")
+                Text(if (loading) "Please wait…" else "Pay securely in AXION")
             }
             if (reference.isNotBlank()) {
-                Text("Payment verification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("After checkout, request a code. AXION checks the receipt reference, amount and email with Paystack before sending it.")
+                Text("Payment confirmation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("When checkout is complete, tap the confirmation button. AXION calls its Supabase Edge Function, which verifies the transaction amount, currency, reference and receipt email directly with Paystack before sending your one-time verification code.")
                 OutlinedButton(onClick = ::sendCode, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
-                    Text(if (codeSent) "Resend payment verification code" else "I've paid — send verification code")
+                    Text(if (codeSent) "Resend payment verification code" else "I've paid — confirm payment and send code")
                 }
                 if (codeSent) {
-                    OutlinedTextField(value = code, onValueChange = { code = it.uppercase().filter(Char::isLetterOrDigit).take(12) }, modifier = Modifier.fillMaxWidth(), label = { Text("12-character code from your email") }, singleLine = true)
-                    Button(onClick = ::verifyPayment, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 12) { Text(if (loading) "Verifying…" else "Verify payment") }
-                    OutlinedButton(onClick = ::restore, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 12) { Text("Restore existing purchase") }
+                    OutlinedTextField(value = code, onValueChange = {
+                        code = it.uppercase().filter(Char::isLetterOrDigit).take(12)
+                    }, modifier = Modifier.fillMaxWidth(), label = { Text("12-character code from your email") }, singleLine = true)
+                    Button(onClick = ::verifyPayment, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 12) {
+                        Text(if (loading) "Verifying…" else "Verify payment")
+                    }
+                    OutlinedButton(onClick = ::restore, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 12) {
+                        Text("Restore existing purchase")
+                    }
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -176,5 +208,65 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
         }
     }
-    if (success) AlertDialog(onDismissRequest = { success = false }, title = { Text("Ad-free access activated") }, text = { Text("Your payment has been verified securely. AXION checks your entitlement with Supabase when it starts.") }, confirmButton = { TextButton(onClick = { success = false }) { Text("Done") } })
+
+    if (showCheckout && checkoutUrl.isNotBlank()) {
+        Dialog(onDismissRequest = { showCheckout = false }) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Secure Paystack checkout", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { showCheckout = false }) { Text("Close") }
+                    }
+                    key(checkoutUrl) {
+                        val webView = remember(checkoutUrl) {
+                            WebView(context).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.javaScriptCanOpenWindowsAutomatically = false
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                        val target = request?.url?.toString().orEmpty()
+                                        if (target.startsWith("https://axion.site.je/payment-return")) {
+                                            showCheckout = false
+                                            message = "Returned from Paystack. Confirm the payment below to verify it securely."
+                                            return true
+                                        }
+                                        if (target.startsWith("intent:")) {
+                                            try {
+                                                context.startActivity(Intent.parseUri(target, Intent.URI_INTENT_SCHEME))
+                                            } catch (_: Exception) { }
+                                            return true
+                                        }
+                                        return false
+                                    }
+                                }
+                                loadUrl(checkoutUrl)
+                            }
+                        }
+                        DisposableEffect(webView) {
+                            onDispose {
+                                webView.stopLoading()
+                                webView.destroy()
+                            }
+                        }
+                        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+    }
+
+    if (success) AlertDialog(
+        onDismissRequest = { success = false },
+        title = { Text("Ad-free access activated") },
+        text = { Text("Your payment has been verified securely. AXION checks your entitlement with Supabase when it starts.") },
+        confirmButton = { TextButton(onClick = { success = false }) { Text("Done") } }
+    )
 }

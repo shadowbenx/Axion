@@ -42,7 +42,7 @@ internal object AxionPaymentApi {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = if (response.isBlank()) JSONObject() else JSONObject(response)
+            val json = if (response.isBlank()) JSONObject() else try { JSONObject(response) } catch (_: Exception) { JSONObject().put("message", response.take(500)) }
             if (status !in 200..299) {
                 val detail = json.optString("error").ifBlank { json.optString("message") }.ifBlank { "No error details returned." }
                 Log.e(TAG, "$function failed (HTTP $status): $detail")

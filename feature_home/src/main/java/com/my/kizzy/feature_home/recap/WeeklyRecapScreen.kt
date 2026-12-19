@@ -324,7 +324,7 @@ private fun shareRecap(context: Context, recap: WeeklyRecap, period: RecapPeriod
         canvas.drawColor(background)
         paint.color = panel
         canvas.drawRoundRect(RectF(24f, 24f, 588f, 768f), 22f, 22f, paint)
-        drawPdfText(canvas, paint, paint, "AXION", 54f, 82f, 30f, accent, true)
+        drawPdfText(canvas, paint, "AXION", 54f, 82f, 30f, accent, true)
         drawPdfText(canvas, paint, "${period.label.uppercase()} SCREEN-TIME RECAP", 54f, 112f, 13f, muted, true)
         drawPdfText(canvas, paint, if (period == RecapPeriod.DAILY) "TODAY" else "LAST 7 DAYS", 54f, 180f, 13f, muted, true)
         drawPdfText(canvas, paint, UsageRecap.formatDuration(recap.totalMillis), 54f, 238f, 42f, white, true)

@@ -1,7 +1,7 @@
 const URL0 = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY")!;
-const FROM = Deno.env.get("EMAIL_FROM")!;
+const FROM = Deno.env.get("EMAIL_FROM") ?? Deno.env.get("AXION_EMAIL_FROM") ?? "";
 const FROM_NAME = Deno.env.get("EMAIL_FROM_NAME") ?? "AXION";
 const PEPPER = Deno.env.get("AXION_OTP_PEPPER")!;
 const PAY = Deno.env.get("PAYSTACK_SECRET_KEY")!;

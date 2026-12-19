@@ -314,7 +314,7 @@ private fun shareRecap(context: Context, recap: WeeklyRecap, period: RecapPeriod
         paint.color = color
         paint.textSize = size
         paint.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
-        canvas.drawPdfText(value, x, y, paint)
+        canvas.drawText(value, x, y, paint)
     }
 
     for (pageIndex in 0 until pageCount) {

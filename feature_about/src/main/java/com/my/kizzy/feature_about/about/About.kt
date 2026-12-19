@@ -4,7 +4,7 @@
  *  *  * Copyright (C) 2022
  *  *  * About.kt is part of Kizzy
  *  *  *  and can not be copied and/or distributed without the express
- *  *  * permission of yzziK(Vaibhav)
+ *  *  *  permission of yzziK(Vaibhav)
  *  *  *****************************************************************
  *
  *
@@ -76,7 +76,7 @@ fun About(
             }
             item {
                 SettingItem(
-                    title = "axion.site.je",
+                    title = "Axion website",
                     description = "Visit the official AXION website",
                     icon = Icons.Outlined.Language
                 ) {

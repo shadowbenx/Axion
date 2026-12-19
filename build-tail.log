@@ -1,0 +1,300 @@
+> Task :feature_crash_handler:bundleReleaseLocalLintAar
+> Task :feature_profile:extractReleaseAnnotations
+> Task :feature_profile:mergeReleaseConsumerProguardFiles
+> Task :feature_profile:mergeReleaseJavaResource
+> Task :feature_profile:syncReleaseLibJars
+> Task :feature_profile:bundleReleaseLocalLintAar
+> Task :feature_logs:extractReleaseAnnotations
+> Task :feature_logs:mergeReleaseConsumerProguardFiles
+> Task :feature_logs:mergeReleaseJavaResource
+> Task :feature_logs:syncReleaseLibJars
+> Task :feature_logs:bundleReleaseLocalLintAar
+> Task :feature_startup:extractReleaseAnnotations
+> Task :feature_startup:mergeReleaseConsumerProguardFiles
+> Task :feature_startup:mergeReleaseJavaResource
+> Task :feature_startup:syncReleaseLibJars
+> Task :feature_startup:bundleReleaseLocalLintAar
+> Task :data:mergeReleaseConsumerProguardFiles
+> Task :data:syncReleaseLibJars
+> Task :data:bundleReleaseLocalLintAar
+> Task :feature_about:kaptReleaseKotlin
+
+> Task :feature_rpc_base:compileReleaseKotlin
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/AppDetectionService.kt:97:14 'fun addAction(p0: Int, p1: CharSequence!, p2: PendingIntent!): Notification.Builder!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/AppDetectionService.kt:98:14 'fun addAction(p0: Int, p1: CharSequence!, p2: PendingIntent!): Notification.Builder!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/AppDetectionService.kt:266:14 'fun addAction(p0: Int, p1: CharSequence!, p2: PendingIntent!): Notification.Builder!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/AppDetectionService.kt:267:14 'fun addAction(p0: Int, p1: CharSequence!, p2: PendingIntent!): Notification.Builder!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/AppDetectionService.kt:274:14 'fun addAction(p0: Int, p1: CharSequence!, p2: PendingIntent!): Notification.Builder!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/AppDetectionService.kt:275:14 'fun addAction(p0: Int, p1: CharSequence!, p2: PendingIntent!): Notification.Builder!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:259:49 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:262:73 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:263:79 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:264:75 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:267:84 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:268:84 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:274:34 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:276:103 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:277:34 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:282:43 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:284:53 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:284:77 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:287:30 Unnecessary safe call on a non-null receiver of type 'RichMediaMetadata'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:290:43 Unnecessary safe call on a non-null receiver of type 'CommonRpc'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:292:67 Unnecessary safe call on a non-null receiver of type 'CommonRpc'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:293:73 Unnecessary safe call on a non-null receiver of type 'CommonRpc'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:294:69 Unnecessary safe call on a non-null receiver of type 'CommonRpc'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:296:38 Unnecessary safe call on a non-null receiver of type 'CommonRpc'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:297:38 Unnecessary safe call on a non-null receiver of type 'CommonRpc'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:298:37 Unnecessary safe call on a non-null receiver of type 'CommonRpc'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:299:37 Unnecessary safe call on a non-null receiver of type 'CommonRpc'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ExperimentalRpc.kt:301:83 Unnecessary safe call on a non-null receiver of type 'CommonRpc'.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ForegroundAppDetector.kt:169:39 'static field MOVE_TO_FOREGROUND: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/ForegroundAppDetector.kt:177:39 'static field MOVE_TO_BACKGROUND: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/MediaRpcService.kt:93:14 'fun addAction(p0: Int, p1: CharSequence!, p2: PendingIntent!): Notification.Builder!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Axion/Axion/feature_rpc_base/src/main/java/com/my/kizzy/feature_rpc_base/services/MediaRpcService.kt:94:14 'fun addAction(p0: Int, p1: CharSequence!, p2: PendingIntent!): Notification.Builder!' is deprecated. Deprecated in Java.
+
+> Task :feature_crash_handler:lintVitalAnalyzeRelease
+> Task :feature_rpc_base:extractReleaseAnnotations
+> Task :feature_settings:compileReleaseKotlin
+> Task :feature_rpc_base:compileReleaseJavaWithJavac
+> Task :feature_settings:compileReleaseJavaWithJavac
+> Task :feature_settings:transformReleaseClassesWithAsm
+> Task :feature_settings:bundleLibCompileToJarRelease
+> Task :feature_settings:bundleLibRuntimeToJarRelease
+> Task :feature_settings:mergeReleaseGeneratedProguardFiles
+> Task :feature_rpc_base:transformReleaseClassesWithAsm
+> Task :feature_settings:exportReleaseConsumerProguardFiles
+> Task :feature_rpc_base:bundleLibCompileToJarRelease
+> Task :feature_rpc_base:bundleLibRuntimeToJarRelease
+> Task :feature_about:compileReleaseKotlin
+> Task :feature_about:compileReleaseJavaWithJavac
+> Task :feature_about:transformReleaseClassesWithAsm
+> Task :feature_about:mergeReleaseGeneratedProguardFiles
+> Task :feature_about:exportReleaseConsumerProguardFiles
+> Task :feature_logs:lintVitalAnalyzeRelease
+> Task :feature_apps_rpc:kaptGenerateStubsReleaseKotlin
+> Task :feature_media_rpc:kaptGenerateStubsReleaseKotlin
+> Task :feature_home:kaptGenerateStubsReleaseKotlin
+> Task :feature_custom_rpc:kaptGenerateStubsReleaseKotlin
+> Task :feature_apps_rpc:kaptReleaseKotlin
+> Task :feature_media_rpc:kaptReleaseKotlin
+> Task :feature_home:kaptReleaseKotlin
+> Task :feature_custom_rpc:kaptReleaseKotlin
+
+> Task :feature_apps_rpc:compileReleaseKotlin
+w: file:///home/runner/work/Axion/Axion/feature_apps_rpc/src/main/java/com/my/kizzy/feature_apps_rpc/AppsScreenViewModel.kt:31:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :feature_apps_rpc:compileReleaseJavaWithJavac
+> Task :feature_apps_rpc:transformReleaseClassesWithAsm
+> Task :feature_apps_rpc:mergeReleaseGeneratedProguardFiles
+> Task :feature_apps_rpc:exportReleaseConsumerProguardFiles
+
+> Task :feature_media_rpc:compileReleaseKotlin
+w: file:///home/runner/work/Axion/Axion/feature_media_rpc/src/main/java/com/my/kizzy/feature_media_rpc/MediaScreenViewModel.kt:30:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :feature_media_rpc:compileReleaseJavaWithJavac
+> Task :feature_media_rpc:transformReleaseClassesWithAsm
+> Task :feature_media_rpc:mergeReleaseGeneratedProguardFiles
+> Task :feature_media_rpc:exportReleaseConsumerProguardFiles
+> Task :feature_console_rpc:kaptGenerateStubsReleaseKotlin
+
+> Task :feature_home:compileReleaseKotlin
+w: file:///home/runner/work/Axion/Axion/feature_home/src/main/java/com/my/kizzy/feature_home/feature/HomeFeature.kt:23:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :feature_console_rpc:kaptReleaseKotlin
+> Task :feature_home:compileReleaseJavaWithJavac
+> Task :feature_home:transformReleaseClassesWithAsm
+> Task :feature_home:mergeReleaseGeneratedProguardFiles
+> Task :feature_home:exportReleaseConsumerProguardFiles
+> Task :feature_rpc_base:mergeReleaseGeneratedProguardFiles
+> Task :feature_rpc_base:exportReleaseConsumerProguardFiles
+> Task :feature_about:bundleLibCompileToJarRelease
+> Task :feature_apps_rpc:bundleLibCompileToJarRelease
+> Task :feature_home:bundleLibCompileToJarRelease
+> Task :feature_media_rpc:bundleLibCompileToJarRelease
+> Task :feature_home:bundleLibRuntimeToJarRelease
+> Task :feature_home:processReleaseJavaRes
+> Task :feature_home:createFullJarRelease
+> Task :feature_settings:processReleaseJavaRes
+> Task :feature_settings:createFullJarRelease
+> Task :feature_about:bundleLibRuntimeToJarRelease
+> Task :feature_about:processReleaseJavaRes
+> Task :feature_about:createFullJarRelease
+> Task :feature_apps_rpc:bundleLibRuntimeToJarRelease
+> Task :feature_apps_rpc:processReleaseJavaRes
+> Task :feature_apps_rpc:createFullJarRelease
+> Task :feature_media_rpc:bundleLibRuntimeToJarRelease
+> Task :feature_media_rpc:processReleaseJavaRes
+> Task :feature_media_rpc:createFullJarRelease
+> Task :feature_rpc_base:processReleaseJavaRes
+> Task :feature_rpc_base:createFullJarRelease
+> Task :feature_about:generateReleaseLintModel
+> Task :feature_rpc_base:generateReleaseLintModel
+> Task :feature_apps_rpc:generateReleaseLintModel
+> Task :feature_settings:generateReleaseLintModel
+> Task :feature_home:generateReleaseLintModel
+> Task :feature_media_rpc:generateReleaseLintModel
+> Task :feature_home:extractReleaseAnnotations
+> Task :feature_experimental_rpc:kaptGenerateStubsReleaseKotlin
+> Task :feature_home:mergeReleaseConsumerProguardFiles
+> Task :feature_home:mergeReleaseJavaResource
+> Task :feature_home:syncReleaseLibJars
+> Task :feature_home:bundleReleaseLocalLintAar
+> Task :feature_settings:extractReleaseAnnotations
+> Task :feature_settings:mergeReleaseConsumerProguardFiles
+> Task :feature_settings:mergeReleaseJavaResource
+> Task :feature_settings:syncReleaseLibJars
+> Task :feature_settings:bundleReleaseLocalLintAar
+> Task :feature_about:extractReleaseAnnotations
+> Task :feature_about:mergeReleaseConsumerProguardFiles
+> Task :feature_about:mergeReleaseJavaResource
+> Task :feature_about:syncReleaseLibJars
+> Task :feature_about:bundleReleaseLocalLintAar
+> Task :feature_apps_rpc:extractReleaseAnnotations
+> Task :feature_apps_rpc:mergeReleaseConsumerProguardFiles
+> Task :feature_apps_rpc:mergeReleaseJavaResource
+> Task :feature_apps_rpc:syncReleaseLibJars
+> Task :feature_apps_rpc:bundleReleaseLocalLintAar
+> Task :feature_media_rpc:extractReleaseAnnotations
+> Task :feature_media_rpc:mergeReleaseConsumerProguardFiles
+> Task :feature_media_rpc:mergeReleaseJavaResource
+> Task :feature_media_rpc:syncReleaseLibJars
+> Task :feature_media_rpc:bundleReleaseLocalLintAar
+> Task :feature_rpc_base:mergeReleaseConsumerProguardFiles
+> Task :feature_rpc_base:mergeReleaseJavaResource
+> Task :feature_custom_rpc:compileReleaseKotlin
+> Task :feature_rpc_base:syncReleaseLibJars
+> Task :feature_custom_rpc:extractReleaseAnnotations
+> Task :feature_rpc_base:bundleReleaseLocalLintAar
+> Task :feature_custom_rpc:compileReleaseJavaWithJavac
+> Task :feature_custom_rpc:transformReleaseClassesWithAsm
+> Task :feature_custom_rpc:mergeReleaseGeneratedProguardFiles
+> Task :feature_custom_rpc:exportReleaseConsumerProguardFiles
+> Task :feature_custom_rpc:bundleLibCompileToJarRelease
+> Task :feature_custom_rpc:bundleLibRuntimeToJarRelease
+> Task :feature_custom_rpc:processReleaseJavaRes
+> Task :feature_custom_rpc:createFullJarRelease
+> Task :feature_custom_rpc:generateReleaseLintModel
+> Task :feature_custom_rpc:mergeReleaseConsumerProguardFiles
+> Task :feature_custom_rpc:mergeReleaseJavaResource
+> Task :feature_custom_rpc:syncReleaseLibJars
+> Task :feature_custom_rpc:bundleReleaseLocalLintAar
+
+> Task :feature_console_rpc:compileReleaseKotlin
+w: file:///home/runner/work/Axion/Axion/feature_console_rpc/src/main/java/com/my/kizzy/feature_console_rpc/GamesViewModel.kt:37:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :feature_experimental_rpc:kaptReleaseKotlin
+> Task :feature_console_rpc:compileReleaseJavaWithJavac
+> Task :feature_console_rpc:transformReleaseClassesWithAsm
+> Task :feature_console_rpc:mergeReleaseGeneratedProguardFiles
+> Task :feature_console_rpc:exportReleaseConsumerProguardFiles
+> Task :feature_console_rpc:bundleLibCompileToJarRelease
+> Task :feature_console_rpc:bundleLibRuntimeToJarRelease
+> Task :feature_console_rpc:processReleaseJavaRes
+> Task :feature_console_rpc:createFullJarRelease
+> Task :feature_console_rpc:generateReleaseLintModel
+> Task :feature_console_rpc:extractReleaseAnnotations
+> Task :feature_console_rpc:mergeReleaseConsumerProguardFiles
+> Task :feature_console_rpc:mergeReleaseJavaResource
+> Task :feature_console_rpc:syncReleaseLibJars
+> Task :feature_console_rpc:bundleReleaseLocalLintAar
+> Task :feature_about:lintVitalAnalyzeRelease
+> Task :feature_apps_rpc:lintVitalAnalyzeRelease
+
+> Task :feature_experimental_rpc:compileReleaseKotlin
+w: file:///home/runner/work/Axion/Axion/feature_experimental_rpc/src/main/java/xyz/dead8309/feature_experimental_rpc/ExperimentalRpcViewmodel.kt:31:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :feature_experimental_rpc:compileReleaseJavaWithJavac
+> Task :feature_experimental_rpc:transformReleaseClassesWithAsm
+> Task :feature_experimental_rpc:mergeReleaseGeneratedProguardFiles
+> Task :feature_experimental_rpc:exportReleaseConsumerProguardFiles
+> Task :feature_experimental_rpc:bundleLibCompileToJarRelease
+> Task :feature_console_rpc:lintVitalAnalyzeRelease
+> Task :feature_experimental_rpc:bundleLibRuntimeToJarRelease
+> Task :feature_experimental_rpc:processReleaseJavaRes
+> Task :feature_experimental_rpc:createFullJarRelease
+> Task :feature_experimental_rpc:generateReleaseLintModel
+> Task :feature_experimental_rpc:extractReleaseAnnotations
+> Task :feature_experimental_rpc:mergeReleaseConsumerProguardFiles
+> Task :feature_experimental_rpc:mergeReleaseJavaResource
+> Task :feature_experimental_rpc:syncReleaseLibJars
+> Task :feature_experimental_rpc:bundleReleaseLocalLintAar
+> Task :feature_custom_rpc:lintVitalAnalyzeRelease
+> Task :feature_home:lintVitalAnalyzeRelease
+> Task :feature_experimental_rpc:lintVitalAnalyzeRelease
+> Task :feature_media_rpc:lintVitalAnalyzeRelease
+> Task :feature_profile:lintVitalAnalyzeRelease
+> Task :feature_startup:lintVitalAnalyzeRelease
+> Task :feature_about:generateReleaseLintVitalModel
+> Task :feature_apps_rpc:generateReleaseLintVitalModel
+> Task :feature_console_rpc:generateReleaseLintVitalModel
+> Task :feature_crash_handler:generateReleaseLintVitalModel
+> Task :feature_custom_rpc:generateReleaseLintVitalModel
+> Task :feature_experimental_rpc:generateReleaseLintVitalModel
+> Task :feature_home:generateReleaseLintVitalModel
+> Task :feature_logs:generateReleaseLintVitalModel
+> Task :feature_media_rpc:generateReleaseLintVitalModel
+> Task :feature_profile:generateReleaseLintVitalModel
+> Task :feature_rpc_base:generateReleaseLintVitalModel
+> Task :feature_settings:generateReleaseLintVitalModel
+> Task :feature_startup:generateReleaseLintVitalModel
+> Task :feature_rpc_base:lintVitalAnalyzeRelease
+> Task :feature_settings:lintVitalAnalyzeRelease
+> Task :app:kaptGenerateStubsReleaseKotlin
+
+> Task :app:kaptReleaseKotlin
+warning: The following options were not recognized by any processor: '[dagger.fastInit, kapt.kotlin.generated]'
+
+> Task :app:compileReleaseKotlin
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:hiltAggregateDepsRelease
+> Task :app:hiltJavaCompileRelease
+> Task :app:processReleaseJavaRes
+> Task :app:transformReleaseClassesWithAsm
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:mergeReleaseGeneratedProguardFiles
+> Task :app:expandReleaseArtProfileWildcards
+> Task :app:mergeReleaseJavaResource
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:produceReleaseComposeMapping
+> Task :app:reportReleaseComposeMappingErrors
+> Task :app:minifyReleaseWithR8
+> Task :app:buildReleasePreBundle
+> Task :app:convertShrunkResourcesToBinaryRelease
+> Task :app:mergeReleaseComposeMapping
+> Task :app:optimizeReleaseResources
+> Task :app:compileReleaseArtProfile
+> Task :app:packageRelease
+> Task :app:assembleRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:packageReleaseBundle
+> Task :app:signReleaseBundle
+> Task :app:bundleRelease
+> Task :app:produceReleaseBundleIdeListingFile
+> Task :app:createReleaseBundleListingFileRedirect
+
+BUILD SUCCESSFUL in 5m 32s
+873 actionable tasks: 873 executed
+Configuration cache entry stored.

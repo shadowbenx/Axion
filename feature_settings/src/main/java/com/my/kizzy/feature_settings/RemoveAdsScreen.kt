@@ -23,7 +23,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.my.kizzy.preference.Prefs
 import kotlinx.coroutines.launch
-import java.time.Instant
 
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,10 +44,6 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     var success by remember { mutableStateOf(false) }
 
     fun apply(result: org.json.JSONObject) {
-        val selected = result.optString("plan", "lifetime")
-        val expiry = try {
-            result.optString("expires_at").takeIf { it.isNotBlank() && it != "null" }?.let { Instant.parse(it).toEpochMilli() } ?: 0L
-        } catch (_: Exception) { 0L }
         Prefs[Prefs.AD_FREE_LIFETIME] = true
         Prefs[Prefs.AD_FREE_UNTIL] = 0L
         result.optString("access_token").takeIf { it.isNotBlank() }?.let { Prefs[Prefs.ACCESS_TOKEN] = it }

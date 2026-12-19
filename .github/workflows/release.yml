@@ -1,7 +1,7 @@
 name: AXION Release
 
 # Run this from the Actions tab: "AXION Release" -> "Run workflow".
-# It builds a signed RELEASE apk, names it AXION-v1.1.3.apk, checks it is 30 MB or less,
+# It builds a signed RELEASE apk, names it AXION-v1.1.6.apk, checks it is 30 MB or less,
 # and publishes the matching GitHub release.
 
 on:
@@ -11,9 +11,9 @@ permissions:
   contents: write
 
 env:
-  RELEASE_TAG: v1.1.3
-  RELEASE_TITLE: AXION v1.1.3
-  APK_NAME: AXION-v1.1.3.apk
+  RELEASE_TAG: v1.1.6
+  RELEASE_TITLE: AXION v1.1.6
+  APK_NAME: AXION-v1.1.6.apk
   MAX_BYTES: 31457280 # 30 MB
 
 jobs:
@@ -72,15 +72,15 @@ jobs:
       - name: Collect AAB for Google Play
         run: |
           AAB=$(find app/build/outputs/bundle/release -name '*.aab' | head -n 1)
-          test -n "$AAB" && cp "$AAB" AXION-v1.1.3.aab
+          test -n "$AAB" && cp "$AAB" AXION-v1.1.6.aab
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AXION-v1.1.3
+          name: AXION-v1.1.6
           path: |
-            AXION-v1.1.3.apk
-            AXION-v1.1.3.aab
+            AXION-v1.1.6.apk
+            AXION-v1.1.6.aab
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -90,4 +90,4 @@ jobs:
           gh release create "$RELEASE_TAG" "$APK_NAME" \
             --target "$GITHUB_SHA" \
             --title "$RELEASE_TITLE" \
-            --notes "AXION v1.1.3: weekly recap with sharing, 5 home-screen widgets, and ads fixes. Download AXION-v1.1.3.apk below and install it on your Android phone."
+            --notes "AXION v1.1.6: in-app Paystack checkout, updated one-time access pricing, and secure Supabase verification."

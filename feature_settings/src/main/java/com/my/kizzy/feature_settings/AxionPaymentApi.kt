@@ -1,5 +1,6 @@
 package com.my.kizzy.feature_settings
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -9,9 +10,10 @@ import java.net.URL
 internal object AxionPaymentApi {
     private const val BASE_URL = "https://bckornaslcedovpameyz.supabase.co"
     private const val PUBLISHABLE_KEY = "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0I"
+    private const val TAG = "AxionPaymentApi"
 
-    suspend fun initialize(email: String, plan: String) =
-        post("axion-payment-initialize", JSONObject().put("email", email).put("plan", plan))
+    suspend fun initialize(email: String, priceRegion: String) =
+        post("axion-payment-initialize", JSONObject().put("email", email).put("plan", "lifetime").put("price_region", priceRegion))
 
     suspend fun sendPaymentCode(email: String, reference: String) =
         post("axion-email-verification", JSONObject().put("action", "send_payment").put("email", email).put("reference", reference))
@@ -37,12 +39,27 @@ internal object AxionPaymentApi {
         }
         try {
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = if (response.isBlank()) JSONObject() else JSONObject(response)
-            if (code !in 200..299) throw IllegalStateException(json.optString("error").ifBlank { "Payment service returned an error." })
+            val json = if (response.isBlank()) JSONObject() else try {
+                JSONObject(response)
+            } catch (_: Exception) {
+                JSONObject().put("message", response.take(500))
+            }
+            if (status !in 200..299) {
+                val detail = json.optString("error")
+                    .ifBlank { json.optString("message") }
+                    .ifBlank { "No error details returned by the payment service." }
+                Log.e(TAG, "$function failed (HTTP $status): $detail")
+                throw IllegalStateException("$detail")
+            }
             json
-        } finally { connection.disconnect() }
+        } catch (e: Exception) {
+            if (e !is IllegalStateException) Log.e(TAG, "$function request failed", e)
+            throw e
+        } finally {
+            connection.disconnect()
+        }
     }
 }

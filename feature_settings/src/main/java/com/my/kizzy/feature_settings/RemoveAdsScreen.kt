@@ -33,7 +33,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf(Prefs[Prefs.PAYMENT_EMAIL, ""]) }
     var confirmed by remember { mutableStateOf(false) }
-    var plan by remember { mutableStateOf("monthly") }
+    var priceRegion by remember { mutableStateOf("ng") }
     var reference by remember { mutableStateOf(Prefs[Prefs.PAYMENT_PENDING_REFERENCE, ""]) }
     var checkoutUrl by remember { mutableStateOf(Prefs[Prefs.PAYMENT_CHECKOUT_URL, ""]) }
     var showCheckout by remember { mutableStateOf(false) }
@@ -45,12 +45,12 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     var success by remember { mutableStateOf(false) }
 
     fun apply(result: org.json.JSONObject) {
-        val selected = result.optString("plan", "monthly")
+        val selected = result.optString("plan", "lifetime")
         val expiry = try {
             result.optString("expires_at").takeIf { it.isNotBlank() && it != "null" }?.let { Instant.parse(it).toEpochMilli() } ?: 0L
         } catch (_: Exception) { 0L }
-        Prefs[Prefs.AD_FREE_LIFETIME] = selected == "lifetime"
-        Prefs[Prefs.AD_FREE_UNTIL] = if (selected == "lifetime") 0L else expiry
+        Prefs[Prefs.AD_FREE_LIFETIME] = true
+        Prefs[Prefs.AD_FREE_UNTIL] = 0L
         result.optString("access_token").takeIf { it.isNotBlank() }?.let { Prefs[Prefs.ACCESS_TOKEN] = it }
         Prefs.remove(Prefs.PAYMENT_PENDING_REFERENCE)
         Prefs.remove(Prefs.PAYMENT_CHECKOUT_URL)
@@ -130,17 +130,17 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
             Text("Choose your plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Card {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = plan == "monthly", onClick = { plan = "monthly" })
+                    RadioButton(selected = priceRegion == "ng", onClick = { priceRegion = "ng" })
                     Column(Modifier.weight(1f)) {
-                        Text("Monthly access — Nigeria", fontWeight = FontWeight.SemiBold)
-                        Text("One-time payment • 30 days • no automatic renewal")
+                        Text("Lifetime access — Nigeria", fontWeight = FontWeight.SemiBold)
+                        Text("One-time payment • permanent ad-free access • no renewal")
                     }
                     Text("₦100", fontWeight = FontWeight.Bold)
                 }
             }
             Card {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = plan == "lifetime", onClick = { plan = "lifetime" })
+                    RadioButton(selected = priceRegion == "intl", onClick = { priceRegion = "intl" })
                     Column(Modifier.weight(1f)) {
                         Text("Lifetime access — International", fontWeight = FontWeight.SemiBold)
                         Text("One-time payment • no renewal")
@@ -160,12 +160,12 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 Text("I confirm this is the email address I will use at Paystack.")
             }
             Text("Double-check your email before continuing. The verification code goes to the email used for the Paystack payment.")
-            Text("Each checkout is a one-time charge. Monthly access lasts 30 days and does not renew automatically. Completed payments are final except where a refund is required by applicable law.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Both options are one-time payments for permanent ad-free access. There are no subscriptions, expiry dates, or automatic renewals. Completed payments are final except where a refund is required by applicable law.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = {
                 scope.launch {
                     loading = true
                     try {
-                        val result = AxionPaymentApi.initialize(email.trim().lowercase(), plan)
+                        val result = AxionPaymentApi.initialize(email.trim().lowercase(), priceRegion)
                         val checkout = result.optString("authorization_url")
                         reference = result.optString("reference")
                         if (checkout.isBlank() || reference.isBlank()) error("Payment service returned incomplete checkout details.")

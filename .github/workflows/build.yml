@@ -52,25 +52,32 @@ jobs:
           ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Verify APK identity, compatibility and signing
+        env:
+          AXION_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.AXION_EXPECTED_SIGNING_CERT_SHA256 }}
         run: |
           set -euo pipefail
+          if [ -z "${AXION_EXPECTED_SIGNING_CERT_SHA256}" ]; then
+            echo "::error::AXION_EXPECTED_SIGNING_CERT_SHA256 repository secret is missing."
+            exit 1
+          fi
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           BADGING="$("$BT/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='22' versionName='1.1.5'"
+          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='24' versionName='1.1.6'"
           echo "$BADGING" | grep -F "sdkVersion:'26'"
           CERT="$("$BT/apksigner" verify --print-certs "$APK")"
           echo "$CERT"
-          echo "$CERT" | grep -Eiq 'ea1c1887e2284a84b1f84f05837c8b5d7d5186a7f8f9910339437d9e31cad992'
+          EXPECTED_CERT="$(printf '%s' "$AXION_EXPECTED_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          echo "$CERT" | tr '[:upper:]' '[:lower:]' | grep -F "$EXPECTED_CERT"
           mkdir -p release
-          cp "$APK" release/AXION-1.1.5-production.apk
+          cp "$APK" release/AXION-1.1.6-production.apk
           "$BT/apksigner" verify --verbose release/AXION-1.1.5-production.apk
 
       - name: Upload production release
         uses: actions/upload-artifact@v4
         with:
-          name: AXION-1.1.5-PRODUCTION
+          name: AXION-1.1.6-PRODUCTION
           path: |
             release/AXION-1.1.5-production.apk
             app/build/outputs/bundle/release/app-release.aab

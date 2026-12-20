@@ -72,13 +72,43 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature
+      - name: Verify APK signature, certificate, version and device compatibility
+        env:
+          EXPECTED_CERT_SHA256: ${{ secrets.AXION_EXPECTED_SIGNING_CERT_SHA256 }}
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          test -n "$APKSIGNER"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          AAPT="$BUILD_TOOLS/aapt"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+
           "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | tee apksigner-certificate.txt
+          CERT_SHA256="$(sed -n 's/.*certificate SHA-256 digest: //p' apksigner-certificate.txt | head -1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          test -n "$CERT_SHA256"
+          echo "Release signing certificate SHA-256: $CERT_SHA256"
+
+          if [ -n "$EXPECTED_CERT_SHA256" ]; then
+            EXPECTED="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+            if [ "$CERT_SHA256" != "$EXPECTED" ]; then
+              echo "::error::Release APK signing certificate does not match AXION_EXPECTED_SIGNING_CERT_SHA256."
+              exit 1
+            fi
+            echo "Signing certificate matches the configured v1.1.5 certificate fingerprint."
+          else
+            echo "::warning::AXION_EXPECTED_SIGNING_CERT_SHA256 is not configured; compare the printed fingerprint with the v1.1.5 APK before installing over it."
+          fi
+
+          "$AAPT" dump badging "$APK" | tee apk-badging.txt
+          PACKAGE_LINE="$(grep -m1 "^package:" apk-badging.txt)"
+          echo "$PACKAGE_LINE"
+          echo "$PACKAGE_LINE" | grep -q "name='com.axionapp.mobile'"
+          echo "$PACKAGE_LINE" | grep -q "versionCode='24'"
+          echo "SDK and ABI metadata:"
+          grep -E "^(sdkVersion|targetSdkVersion|native-code):" apk-badging.txt || true
 
       - name: Upload production APK
         uses: actions/upload-artifact@v4

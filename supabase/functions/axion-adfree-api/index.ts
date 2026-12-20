@@ -93,7 +93,7 @@ async function initialize(req: Request) {
     return out(req, 429, { error: "Too many payment attempts. Try again later." });
 
   const plan = "one_time";
-  const ONE_TIME_PRICE = { NGN_KOBO: 10000, USD_CENTS: 200 } as const;
+  const ONE_TIME_PRICE = { NGN_KOBO: 10000, USD_CENTS: 210 } as const;
   const amount = currency === "NGN" ? ONE_TIME_PRICE.NGN_KOBO : ONE_TIME_PRICE.USD_CENTS;
   const reference = "axion_" + toHex(crypto.getRandomValues(new Uint8Array(16)));
   await rpc("axion_create_adfree_payment", {

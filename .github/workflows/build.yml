@@ -53,13 +53,10 @@ jobs:
 
       - name: Verify APK identity, compatibility and signing
         env:
-          AXION_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.AXION_EXPECTED_SIGNING_CERT_SHA256 }}
+          # SHA-256 certificate fingerprints are public identifiers, not signing secrets.
+          AXION_EXPECTED_SIGNING_CERT_SHA256: EA1C1887E2284A84B1F84F05837C8B5D7D5186A7F8F9910339437D9E31CAD992
         run: |
           set -euo pipefail
-          if [ -z "${AXION_EXPECTED_SIGNING_CERT_SHA256}" ]; then
-            echo "::error::AXION_EXPECTED_SIGNING_CERT_SHA256 repository secret is missing."
-            exit 1
-          fi
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
@@ -72,14 +69,14 @@ jobs:
           echo "$CERT" | tr '[:upper:]' '[:lower:]' | grep -F "$EXPECTED_CERT"
           mkdir -p release
           cp "$APK" release/AXION-1.1.6-production.apk
-          "$BT/apksigner" verify --verbose release/AXION-1.1.5-production.apk
+          "$BT/apksigner" verify --verbose release/AXION-1.1.6-production.apk
 
       - name: Upload production release
         uses: actions/upload-artifact@v4
         with:
           name: AXION-1.1.6-PRODUCTION
           path: |
-            release/AXION-1.1.5-production.apk
+            release/AXION-1.1.6-production.apk
             app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 

@@ -73,7 +73,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     }
 
     fun verifyPayment() {
-        if (loading || code.length != 12 || reference.isBlank()) return
+        if (loading || code.length != 8 || reference.isBlank()) return
         scope.launch {
             loading = true
             try {
@@ -90,7 +90,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     }
 
     fun restore() {
-        if (loading || code.length != 12 || reference.isBlank()) return
+        if (loading || code.length != 8 || reference.isBlank()) return
         scope.launch {
             loading = true
             try {
@@ -150,6 +150,14 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 code = ""
                 token = ""
             }, modifier = Modifier.fillMaxWidth(), label = { Text("Email for your Paystack receipt") }, singleLine = true)
+            OutlinedTextField(value = reference, onValueChange = {
+                reference = it.trim()
+                codeSent = false
+                code = ""
+                token = ""
+            }, modifier = Modifier.fillMaxWidth(), label = { Text("Paystack payment reference") },
+                supportingText = { Text("For an existing purchase, enter the reference from your Paystack receipt.") },
+                singleLine = true)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
                 Text("I confirm this is the email address I will use at Paystack.")
@@ -182,16 +190,16 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 Text("Payment confirmation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("When checkout is complete, tap the confirmation button. AXION calls its Supabase Edge Function, which verifies the transaction amount, currency, reference and receipt email directly with Paystack before sending your one-time verification code.")
                 OutlinedButton(onClick = ::sendCode, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
-                    Text(if (codeSent) "Resend payment verification code" else "I've paid — confirm payment and send code")
+                    Text(if (codeSent) "Resend verification code" else "Check payment & send code")
                 }
                 if (codeSent) {
                     OutlinedTextField(value = code, onValueChange = {
-                        code = it.uppercase().filter(Char::isLetterOrDigit).take(12)
-                    }, modifier = Modifier.fillMaxWidth(), label = { Text("12-character code from your email") }, singleLine = true)
-                    Button(onClick = ::verifyPayment, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 12) {
+                        code = it.uppercase().filter(Char::isLetterOrDigit).take(8)
+                    }, modifier = Modifier.fillMaxWidth(), label = { Text("8-character code (5 digits, 3 letters)") }, singleLine = true)
+                    Button(onClick = ::verifyPayment, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 8) {
                         Text(if (loading) "Verifying…" else "Verify payment")
                     }
-                    OutlinedButton(onClick = ::restore, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 12) {
+                    OutlinedButton(onClick = ::restore, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 8) {
                         Text("Restore existing purchase")
                     }
                 }

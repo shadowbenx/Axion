@@ -12,8 +12,15 @@ internal object AxionPaymentApi {
     private const val PUBLISHABLE_KEY = "sb_publishable_zBp3vus7q02G5TiXME3KVw_OLb0AI0I"
     private const val TAG = "AxionPaymentApi"
 
-    suspend fun initialize(email: String, plan: String) =
-        post("axion-payment-initialize", JSONObject().put("email", email).put("plan", plan))
+    // The deployed initializer currently accepts lifetime + a regional price selector.
+    suspend fun initialize(email: String, priceRegion: String) =
+        post(
+            "axion-payment-initialize",
+            JSONObject()
+                .put("email", email)
+                .put("plan", "lifetime")
+                .put("price_region", priceRegion)
+        )
 
     suspend fun sendPaymentCode(email: String, reference: String) =
         post("axion-email-verification", JSONObject().put("action", "send_payment").put("email", email).put("reference", reference))

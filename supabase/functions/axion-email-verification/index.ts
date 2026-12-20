@@ -20,12 +20,26 @@ async function hash(s: string) {
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 
-// 12 characters, uppercase letters and digits; excludes ambiguous I, O, 0 and 1.
+// Exactly 8 characters: 5 digits and 3 uppercase letters, shuffled securely.
+function randomInt(max: number): number {
+  const limit = Math.floor(256 / max) * max;
+  const byte = new Uint8Array(1);
+  do {
+    crypto.getRandomValues(byte);
+  } while (byte[0] >= limit);
+  return byte[0] % max;
+}
 function randomCode() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = new Uint8Array(12);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map(x => alphabet[x % alphabet.length]).join("");
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const chars = [
+    ...Array.from({ length: 5 }, () => String(randomInt(10))),
+    ...Array.from({ length: 3 }, () => letters[randomInt(letters.length)]),
+  ];
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
 }
 function randomToken() {
   const b = new Uint8Array(32);
@@ -131,7 +145,7 @@ Deno.serve(async (req: Request) => {
       await getVerifiedPurchase(reference, email);
       await rpc("axion_cleanup_expired_email_verifications", {});
       const code = randomCode();
-      const codeHash = await hash(PEPPER + ":" + code);
+      const codeHash = await hash(`${PEPPER}:${email}:${reference}:${code}`);
       await rpc("axion_store_email_code", { p_email: email, p_code_hash: codeHash });
       await sendBrevoEmail(email, code);
       return out(200, { success: true, expires_in_seconds: 600 });
@@ -142,12 +156,14 @@ Deno.serve(async (req: Request) => {
       }
       await getVerifiedPurchase(reference, email);
       const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
-      if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) {
-        return out(400, { error: "Enter the 12-character code from your email." });
+      const digitCount = [...code].filter(char => char >= "0" && char <= "9").length;
+      const letterCount = [...code].filter(char => char >= "A" && char <= "Z").length;
+      if (!/^[A-Z0-9]{8}$/.test(code) || digitCount !== 5 || letterCount !== 3) {
+        return out(400, { error: "Enter the 8-character code containing 5 digits and 3 letters." });
       }
       const token = randomToken();
       const ok = await rpc("axion_consume_email_code", {
-        p_email: email, p_code_hash: await hash(PEPPER + ":" + code), p_token_hash: await hash(token),
+        p_email: email, p_code_hash: await hash(`${PEPPER}:${email}:${reference}:${code}`), p_token_hash: await hash(token),
       });
       if (ok !== true) return out(400, { error: "That code is invalid, expired, or already used." });
       return out(200, { success: true, verification_token: token, expires_in_seconds: 900 });

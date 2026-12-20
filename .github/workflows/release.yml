@@ -23,8 +23,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_NAME="$(sed -nE 's/^version-name = "([^"]+)"/\\1/p' gradle/libs.versions.toml)"
-          VERSION_CODE="$(sed -nE 's/^version-code = "([0-9]+)"/\\1/p' gradle/libs.versions.toml)"
+          VERSION_NAME="$(sed -nE 's/^version-name = "([^"]+)"/\1/p' gradle/libs.versions.toml)"
+          VERSION_CODE="$(sed -nE 's/^version-code = "([0-9]+)"/\1/p' gradle/libs.versions.toml)"
           test -n "$VERSION_NAME"
           test -n "$VERSION_CODE"
           echo "AXION_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
@@ -33,8 +33,8 @@ jobs:
           echo "AXION_RELEASE_TAG=v$VERSION_NAME" >> "$GITHUB_ENV"
       - name: Require production signing key
         env:
-          KEYSTORE_BASE64: \${{ secrets.AXION_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: \${{ secrets.AXION_KEYSTORE_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.AXION_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
@@ -45,8 +45,8 @@ jobs:
           test -s "$RUNNER_TEMP/axion-release.keystore"
       - name: Clean build signed release APK and AAB
         env:
-          AXION_KEYSTORE_FILE: \${{ runner.temp }}/axion-release.keystore
-          AXION_KEYSTORE_PASSWORD: \${{ secrets.AXION_KEYSTORE_PASSWORD }}
+          AXION_KEYSTORE_FILE: ${{ runner.temp }}/axion-release.keystore
+          AXION_KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
           AXION_KEY_ALIAS: axion
         run: |
           set -euo pipefail
@@ -79,7 +79,7 @@ jobs:
           echo "APK SHA-256: $(sha256sum "release/$APK_NAME" | cut -d ' ' -f 1)" >> release/BUILD-METADATA.txt
       - name: Refuse to overwrite an existing release tag
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$AXION_RELEASE_TAG" >/dev/null 2>&1; then
             echo "::error::Release $AXION_RELEASE_TAG already exists. Do not silently replace a published release."
@@ -87,6 +87,6 @@ jobs:
           fi
       - name: Publish GitHub release
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$AXION_RELEASE_TAG" release/* --target "$GITHUB_SHA" --title "AXION $AXION_VERSION_NAME" --notes "Production-signed AXION release. Package: com.axionapp.mobile. Version code: $AXION_VERSION_CODE. Source commit: $GITHUB_SHA."

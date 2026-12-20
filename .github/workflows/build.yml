@@ -1,10 +1,7 @@
 name: AXION Production Build
 
-# This workflow publishes only the production-signed APK as the primary artifact.
-# It deliberately fails rather than silently substituting a debug-signed APK.
-
 concurrency:
-  group: axion-build-${{ github.ref }}
+  group: axion-production-${{ github.ref }}
   cancel-in-progress: true
 
 on:
@@ -13,84 +10,103 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
+      - name: Check out exact source commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
-          distribution: 'temurin'
+          java-version: "17"
+          distribution: temurin
           cache: gradle
-
-      - name: Require production signing key
-        env:
-          KS: ${{ secrets.AXION_KEYSTORE_BASE64 }}
-          PW: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
+      - name: Read release identity from version catalog
+        shell: bash
         run: |
           set -euo pipefail
-          if [ -z "$KS" ] || [ -z "$PW" ]; then
-            echo "::error::Production signing secrets are missing; refusing to create a misleading release artifact."
+          VERSION_NAME="$(sed -nE 's/^version-name = "([^"]+)"/\1/p' gradle/libs.versions.toml)"
+          VERSION_CODE="$(sed -nE 's/^version-code = "([0-9]+)"/\1/p' gradle/libs.versions.toml)"
+          test -n "$VERSION_NAME"
+          test -n "$VERSION_CODE"
+          echo "AXION_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "AXION_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "AXION_BUILD_ID=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
+      - name: Require production signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.AXION_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Production signing secrets are missing; refusing to create a release artifact."
             exit 1
           fi
-          echo "$KS" | base64 -d > "$RUNNER_TEMP/axion-release.keystore"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/axion-release.keystore"
           test -s "$RUNNER_TEMP/axion-release.keystore"
-
-      - name: Build production APK and AAB
+      - name: Clean build production APK and AAB
         env:
           AXION_KEYSTORE_FILE: ${{ runner.temp }}/axion-release.keystore
           AXION_KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
           AXION_KEY_ALIAS: axion
         run: |
+          set -euo pipefail
           chmod +x gradlew
+          : > build.log
           set -o pipefail
-          ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee build.log
-
-      - name: Verify APK identity, compatibility and signing
+          ./gradlew clean :app:assembleRelease :app:bundleRelease --no-daemon --no-build-cache --rerun-tasks --stacktrace 2>&1 | tee build.log
+      - name: Verify APK identity, SDK levels and production signature
+        shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
+          AAB="app/build/outputs/bundle/release/app-release.aab"
           test -s "$APK"
-          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          BADGING="$("$BT/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='22' versionName='1.1.5'"
+          test -s "$AAB"
+          BT="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          AAPT="$BT/aapt"
+          APKSIGNER="$BT/apksigner"
+          test -x "$AAPT"
+          test -x "$APKSIGNER"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='$AXION_VERSION_CODE' versionName='$AXION_VERSION_NAME'"
           echo "$BADGING" | grep -F "sdkVersion:'26'"
-          CERT="$("$BT/apksigner" verify --print-certs "$APK")"
+          echo "$BADGING" | grep -F "targetSdkVersion:'36'"
+          CERT="$("$APKSIGNER" verify --print-certs "$APK")"
           echo "$CERT"
           echo "$CERT" | grep -Eiq 'ea1c1887e2284a84b1f84f05837c8b5d7d5186a7f8f9910339437d9e31cad992'
+          "$APKSIGNER" verify --verbose "$APK"
           mkdir -p release
-          cp "$APK" release/AXION-1.1.5-production.apk
-          "$BT/apksigner" verify --verbose release/AXION-1.1.5-production.apk
-
-      - name: Upload production release
+          APK_NAME="AXION-$AXION_VERSION_NAME-production-$AXION_BUILD_ID.apk"
+          cp "$APK" "release/$APK_NAME"
+          cp "$AAB" "release/AXION-$AXION_VERSION_NAME-production-$AXION_BUILD_ID.aab"
+          (cd release && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
+          cat > release/BUILD-METADATA.txt <<EOF
+          Application ID: com.axionapp.mobile
+          Version name: $AXION_VERSION_NAME
+          Version code: $AXION_VERSION_CODE
+          Source commit: $GITHUB_SHA
+          Source ref: $GITHUB_REF
+          Workflow run: $GITHUB_RUN_ID
+          APK SHA-256: $(sha256sum "release/$APK_NAME" | cut -d ' ' -f 1)
+          EOF
+      - name: Upload verified production release
         uses: actions/upload-artifact@v4
         with:
-          name: AXION-1.1.5-PRODUCTION
-          path: |
-            release/AXION-1.1.5-production.apk
-            app/build/outputs/bundle/release/app-release.aab
+          name: AXION-${{ env.AXION_VERSION_NAME }}-PRODUCTION-${{ env.AXION_BUILD_ID }}
+          path: release/*
           if-no-files-found: error
-
-      - name: Publish build logs to ci-logs branch
+          retention-days: 30
+      - name: Preserve build log
         if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/axion-ci-logs"
-          tail -n 300 build.log > "$RUNNER_TEMP/axion-ci-logs/build-tail.log" || true
-          grep -E "^e: |What went wrong|FAILED|error:|Caused by" -A4 build.log | head -200 > "$RUNNER_TEMP/axion-ci-logs/errors.log" || true
-          cd "$RUNNER_TEMP/axion-ci-logs"
-          git init
-          git checkout -b ci-logs
-          git config user.name "axion-ci"
-          git config user.email "axion-ci@users.noreply.github.com"
-          git add build-tail.log errors.log
-          git commit -m "ci log for run ${{ github.run_id }}"
-          gh auth setup-git
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git push --force origin ci-logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: AXION-build-log-${{ github.run_id }}
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -8,6 +8,7 @@ on:
       - ".github/workflows/build.yml"
       - ".github/workflows/release.yml"
       - "README.md"
+      - "supabase/**"
       - "gradle/**"
       - "**/*.gradle"
       - "**/*.gradle.kts"
@@ -65,6 +66,19 @@ jobs:
           echo "AXION_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "AXION_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "AXION_BUILD_ID=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
+      - name: Set up Deno for Supabase function checks
+        if: hashFiles('supabase/functions/**/*.ts') != ''
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check deployed Supabase function sources
+        if: hashFiles('supabase/functions/**/*.ts') != ''
+        run: |
+          set -euo pipefail
+          for entry in supabase/functions/*/index.ts; do
+            test -f "$entry" || continue
+            deno check "$entry"
+          done
       - name: Require production signing credentials
         env:
           KEYSTORE_BASE64: ${{ secrets.AXION_KEYSTORE_BASE64 }}

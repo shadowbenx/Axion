@@ -27,6 +27,7 @@ on:
       - ".github/workflows/build.yml"
       - ".github/workflows/release.yml"
       - "README.md"
+      - "supabase/**"
       - "gradle/**"
       - "**/*.gradle"
       - "**/*.gradle.kts"

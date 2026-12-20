@@ -58,8 +58,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_NAME="$(sed -nE 's/^version-name = "([^"]+)"/\\1/p' gradle/libs.versions.toml)"
-          VERSION_CODE="$(sed -nE 's/^version-code = "([0-9]+)"/\\1/p' gradle/libs.versions.toml)"
+          VERSION_NAME="$(sed -nE 's/^version-name = "([^"]+)"/\1/p' gradle/libs.versions.toml)"
+          VERSION_CODE="$(sed -nE 's/^version-code = "([0-9]+)"/\1/p' gradle/libs.versions.toml)"
           test -n "$VERSION_NAME"
           test -n "$VERSION_CODE"
           echo "AXION_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
@@ -67,8 +67,8 @@ jobs:
           echo "AXION_BUILD_ID=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
       - name: Require production signing credentials
         env:
-          KEYSTORE_BASE64: \${{ secrets.AXION_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: \${{ secrets.AXION_KEYSTORE_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.AXION_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
@@ -79,8 +79,8 @@ jobs:
           test -s "$RUNNER_TEMP/axion-release.keystore"
       - name: Clean build production release APK
         env:
-          AXION_KEYSTORE_FILE: \${{ runner.temp }}/axion-release.keystore
-          AXION_KEYSTORE_PASSWORD: \${{ secrets.AXION_KEYSTORE_PASSWORD }}
+          AXION_KEYSTORE_FILE: ${{ runner.temp }}/axion-release.keystore
+          AXION_KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
           AXION_KEY_ALIAS: axion
         run: |
           set -euo pipefail
@@ -114,7 +114,7 @@ jobs:
       - name: Upload commit-specific production test APK
         uses: actions/upload-artifact@v4
         with:
-          name: AXION-\${{ env.AXION_VERSION_NAME }}-TEST-\${{ env.AXION_BUILD_ID }}
+          name: AXION-${{ env.AXION_VERSION_NAME }}-TEST-${{ env.AXION_BUILD_ID }}
           path: release/*
           if-no-files-found: error
           retention-days: 14

@@ -1,10 +1,10 @@
 [versions]
-# AXION release 1.1.6 (upgrade-compatible versionCode 25)
+# AXION release 1.1.6 (Play Protect permission cleanup; upgrade-compatible versionCode 27)
 # project level
 gradle = "8.13.2"
 kotlin = "2.3.0"
 version-name = "1.1.6"
-version-code = "26"
+version-code = "27"
 
 # app level
 accompanist = "0.31.0-alpha"

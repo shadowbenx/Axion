@@ -10,7 +10,7 @@ android {
     namespace = "com.axionapp.mobile"
 
     defaultConfig {
-        applicationId = "com.axionapp.mobile"
+        applicationId = "com.axion.app.mobile"
         versionCode = libs.versions.version.code.get().toInt()
         versionName = libs.versions.version.name.get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

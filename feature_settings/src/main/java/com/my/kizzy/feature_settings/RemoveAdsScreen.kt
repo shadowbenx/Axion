@@ -42,11 +42,17 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var success by remember { mutableStateOf(false) }
+    var adFreeActive by remember { mutableStateOf(Prefs.isAdFree()) }
 
     fun apply(result: org.json.JSONObject) {
+        val accessToken = result.optString("access_token")
+        require(Regex("^[a-f0-9]{64}$").matches(accessToken)) {
+            "Payment was verified, but a secure access token was not returned. Contact AXION support."
+        }
+        Prefs[Prefs.ACCESS_TOKEN] = accessToken
         Prefs[Prefs.AD_FREE_LIFETIME] = true
         Prefs[Prefs.AD_FREE_UNTIL] = 0L
-        result.optString("access_token").takeIf { it.isNotBlank() }?.let { Prefs[Prefs.ACCESS_TOKEN] = it }
+        adFreeActive = true
         Prefs.remove(Prefs.PAYMENT_PENDING_REFERENCE)
         Prefs.remove(Prefs.PAYMENT_CHECKOUT_URL)
         reference = ""
@@ -58,7 +64,15 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     }
 
     fun sendCode() {
-        if (loading || email.isBlank() || reference.isBlank()) return
+        if (loading) return
+        if (!Regex("^axion_[a-f0-9]{32}$").matches(reference.trim())) {
+            message = "Complete Paystack checkout first, or enter the exact reference from your receipt."
+            return
+        }
+        if (email.isBlank()) {
+            message = "Enter the email address used for your Paystack payment."
+            return
+        }
         scope.launch {
             loading = true
             try {
@@ -73,7 +87,11 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     }
 
     fun verifyPayment() {
-        if (loading || code.length != 8 || reference.isBlank()) return
+        if (loading || code.length != 8) return
+        if (!Regex("^axion_[a-f0-9]{32}$").matches(reference.trim())) {
+            message = "Enter the exact Paystack reference for this payment."
+            return
+        }
         scope.launch {
             loading = true
             try {
@@ -90,7 +108,11 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     }
 
     fun restore() {
-        if (loading || code.length != 8 || reference.isBlank()) return
+        if (loading || code.length != 8) return
+        if (!Regex("^axion_[a-f0-9]{32}$").matches(reference.trim())) {
+            message = "Enter the exact Paystack reference for the existing purchase."
+            return
+        }
         scope.launch {
             loading = true
             try {
@@ -119,9 +141,17 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                         Text(" Ad-free AXION", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                     }
                     Text("Paystack processes payments. AXION verifies each successful payment with Paystack and Supabase.")
-                    if (Prefs.isAdFree()) Text("Ad-free access is active on this device.", fontWeight = FontWeight.SemiBold)
+                    if (adFreeActive) Text("Already paid successfully — ad-free access is active on this device.", fontWeight = FontWeight.SemiBold)
                 }
             }
+            if (adFreeActive) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Already paid successfully", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text("Your one-time purchase is active. Ads are disabled for this account on this device. You do not need to pay again.")
+                    }
+                }
+            } else {
             Text("Choose your plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Card {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -189,7 +219,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
             if (reference.isNotBlank()) {
                 Text("Payment confirmation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("When checkout is complete, tap the confirmation button. AXION calls its Supabase Edge Function, which verifies the transaction amount, currency, reference and receipt email directly with Paystack before sending your one-time verification code.")
-                OutlinedButton(onClick = ::sendCode, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                OutlinedButton(onClick = ::sendCode, modifier = Modifier.fillMaxWidth(), enabled = !loading && Regex("^axion_[a-f0-9]{32}$").matches(reference.trim())) {
                     Text(if (codeSent) "Resend verification code" else "Check payment & send code")
                 }
                 if (codeSent) {
@@ -204,13 +234,14 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                     }
                 }
             }
+            }
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Contact AXION", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text("Need help with a payment or verification? Contact our support team.")
+                    Text("Refund Policy & Payment Enquiries", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("AXION purchases are generally non-refundable. For payment, account or verification enquiries, contact support. Contacting support does not guarantee a refund. Any refund required by applicable law will be handled as required.")
                     OutlinedButton(onClick = {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:axionappcontact@gmail.com?subject=AXION%20Payment%20Support")))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Contact Us") }
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:axionappcontact@gmail.com?subject=AXION%20Payment%20Enquiry&body=Hello%20AXION%20Support%2C%0A%0AI%20need%20help%20with%20a%20payment%20or%20account%20enquiry.%0A%0AEmail%20used%20for%20payment%3A%20%5Benter%20email%5D%0APaystack%20reference%3A%20%5Benter%20reference%5D%0ADetails%3A%20%5Bdescribe%20your%20enquiry%5D%0A%0AThank%20you.")))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Contact us about a payment") }
                 }
             }
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)

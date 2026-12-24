@@ -13,9 +13,6 @@
 package com.my.kizzy.feature_startup
 
 import android.Manifest.permission.POST_NOTIFICATIONS
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -60,6 +57,8 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import com.my.kizzy.feature_rpc_base.openNotificationAccessSettings
+import com.my.kizzy.feature_rpc_base.openUsageAccessSettings
 import com.my.kizzy.preference.Prefs
 import com.my.kizzy.preference.getLanguageDesc
 import com.my.kizzy.preference.languages
@@ -164,7 +163,7 @@ fun StartUp(
                         description = stringResource(id = R.string.usage_access_desc),
                         status = usageAccessStatus.value
                     ) {
-                        openUsageAccessSettings(context)
+                        context.openUsageAccessSettings()
                     }
                 }
                 if (showNotificationAccess) {
@@ -174,7 +173,7 @@ fun StartUp(
                             description = stringResource(id = R.string.request_for_notification_access),
                             status = mediaControlStatus.value
                         ) {
-                            openNotificationAccessSettings(context)
+                            context.openNotificationAccessSettings()
                         }
                     }
                 }
@@ -261,53 +260,3 @@ fun StartUp(
     }
 }
 
-private fun openUsageAccessSettings(context: android.content.Context) {
-    val usageIntent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-        putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
-    }
-    try {
-        context.startActivity(usageIntent)
-    } catch (_: Exception) {
-        try {
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:${context.packageName}")
-                )
-            )
-        } catch (_: Exception) {
-            Toast.makeText(
-                context,
-                "Open Settings > Apps > Special app access > Usage access, then allow AXION.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-    Toast.makeText(
-        context,
-        "Find AXION in Usage access and switch it on. On TECNO, check App Management > Special app access > Usage access.",
-        Toast.LENGTH_LONG
-    ).show()
-}
-
-private fun openNotificationAccessSettings(context: android.content.Context) {
-    try {
-        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-    } catch (_: Exception) {
-        try {
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:${context.packageName}")
-                )
-            )
-        } catch (_: Exception) {
-            // Keep the guidance visible even if the OEM settings action is unavailable.
-        }
-    }
-    Toast.makeText(
-        context,
-        "If Android blocks this setting: open AXION App info > ⋮ > Allow restricted settings, then return to Settings > Special app access > Notification access.",
-        Toast.LENGTH_LONG
-    ).show()
-}

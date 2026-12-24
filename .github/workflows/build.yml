@@ -61,8 +61,12 @@ jobs:
           test -s "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           BADGING="$("$BT/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='28' versionName='1.1.6'"
+          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='29' versionName='1.1.6'"
           echo "$BADGING" | grep -F "application-label:'axion'"
+          if echo "$BADGING" | grep -q "^application-debuggable"; then
+            echo "::error::Release APK is debuggable."
+            exit 1
+          fi
           if echo "$BADGING" | grep -E "uses-permission: name=.android.permission.(SYSTEM_ALERT_WINDOW|QUERY_ALL_PACKAGES|MEDIA_CONTENT_CONTROL)."; then
             echo "::error::Unexpected sensitive permission remains in the production APK."
             exit 1

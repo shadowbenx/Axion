@@ -19,6 +19,11 @@ on:
       - '**/*.gradle'
       - '**/*.gradle.kts'
       - 'build-logic/**'
+      - 'feature_*/**'
+      - 'common/**'
+      - 'domain/**'
+      - 'data/**'
+      - 'resources/**'
   workflow_dispatch:
 
 permissions:

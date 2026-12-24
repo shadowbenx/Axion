@@ -13,7 +13,6 @@
 package com.my.kizzy.feature_media_rpc
 
 import android.content.Intent
-import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +56,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.my.kizzy.feature_rpc_base.AppUtils
+import com.my.kizzy.feature_rpc_base.openNotificationAccessSettings
+import com.my.kizzy.feature_rpc_base.openUsageAccessSettings
 import com.my.kizzy.feature_rpc_base.services.AppDetectionService
 import com.my.kizzy.feature_rpc_base.services.CustomRpcService
 import com.my.kizzy.feature_rpc_base.services.ExperimentalRpc
@@ -149,7 +150,7 @@ fun MediaRPC(
                     icon = Icons.Default.Warning,
                 ) {
                     if (!hasNotificationAccess) {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        context.openNotificationAccessSettings()
                     }
                 }
             }

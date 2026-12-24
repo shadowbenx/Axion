@@ -160,7 +160,8 @@ internal fun ComponentActivity.Kizzy(
                     },
                     onRewardedEnable = { onRewardEarned ->
                         RewardedAdsController.showRewarded(this@Kizzy, onRewardEarned)
-                    }
+                    },
+                    showQuickSettingsTile = !BuildConfig.BUILD_B
                 )
             }
             animatedComposable(Routes.WEEKLY_RECAP) {

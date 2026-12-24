@@ -13,7 +13,6 @@
 package com.my.kizzy.feature_startup
 
 import android.Manifest.permission.POST_NOTIFICATIONS
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -58,6 +57,8 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import com.my.kizzy.feature_rpc_base.openNotificationAccessSettings
+import com.my.kizzy.feature_rpc_base.openUsageAccessSettings
 import com.my.kizzy.preference.Prefs
 import com.my.kizzy.preference.getLanguageDesc
 import com.my.kizzy.preference.languages
@@ -69,6 +70,7 @@ import com.my.kizzy.ui.components.Subtitle
 fun StartUp(
     usageAccessStatus: MutableState<Boolean>,
     mediaControlStatus: MutableState<Boolean>,
+    showNotificationAccess: Boolean = true,
     navigateToLanguages: () -> Unit = {},
     navigateToLogin: () -> Unit = {},
     navigateToHome: () -> Unit = {}
@@ -161,16 +163,18 @@ fun StartUp(
                         description = stringResource(id = R.string.usage_access_desc),
                         status = usageAccessStatus.value
                     ) {
-                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        context.openUsageAccessSettings()
                     }
                 }
-                item {
-                    SetupCard(
-                        title = stringResource(id = R.string.notification_access),
-                        description = stringResource(id = R.string.request_for_notification_access),
-                        status = mediaControlStatus.value
-                    ) {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                if (showNotificationAccess) {
+                    item {
+                        SetupCard(
+                            title = stringResource(id = R.string.notification_access),
+                            description = stringResource(id = R.string.request_for_notification_access),
+                            status = mediaControlStatus.value
+                        ) {
+                            context.openNotificationAccessSettings()
+                        }
                     }
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -235,15 +239,15 @@ fun StartUp(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = { navigateToHome() }, enabled = notificationPostingPerm && usageAccessStatus.value || mediaControlStatus.value) {
+                TextButton(onClick = { navigateToHome() }, enabled = notificationPostingPerm && usageAccessStatus.value || (showNotificationAccess && mediaControlStatus.value)) {
                     val text =
-                        if (usageAccessStatus.value && mediaControlStatus.value) stringResource(R.string.start_app_now) else stringResource(R.string.skip)
+                        if (usageAccessStatus.value && (!showNotificationAccess || mediaControlStatus.value)) stringResource(R.string.start_app_now) else stringResource(R.string.skip)
                     val style =
-                        if (usageAccessStatus.value && mediaControlStatus.value) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleLarge.copy(
+                        if (usageAccessStatus.value && (!showNotificationAccess || mediaControlStatus.value)) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleLarge.copy(
                             fontSize = 20.sp
                         )
                     val color =
-                        if (usageAccessStatus.value && mediaControlStatus.value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer
+                        if (usageAccessStatus.value && (!showNotificationAccess || mediaControlStatus.value)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer
                     Text(
                         text = text,
                         maxLines = 1,
@@ -255,3 +259,4 @@ fun StartUp(
         }
     }
 }
+

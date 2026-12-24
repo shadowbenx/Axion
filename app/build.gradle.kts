@@ -18,6 +18,14 @@ android {
             useSupportLibrary = true
         }
     }
+    buildFeatures { buildConfig = true }
+    flavorDimensions += "edition"
+    productFlavors {
+        create("buildB") {
+            dimension = "edition"
+            buildConfigField("boolean", "BUILD_B", "true")
+        }
+    }
     // Release signing: values come from the environment (set by the GitHub Actions release workflow).
     signingConfigs {
         create("axionRelease") {

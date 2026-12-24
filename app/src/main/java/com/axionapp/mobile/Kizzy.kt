@@ -87,6 +87,7 @@ internal fun ComponentActivity.Kizzy(
                 StartUp(
                     usageAccessStatus = usageAccessStatus,
                     mediaControlStatus = notificationListenerAccess,
+                    showNotificationAccess = !BuildConfig.BUILD_B,
                     navigateToLanguages = {
                         navController.navigate(Routes.LANGUAGES) {
                             launchSingleTop = true
@@ -128,7 +129,13 @@ internal fun ComponentActivity.Kizzy(
                         hasUsageAccess = usageAccessStatus,
                         hasNotificationAccess = notificationListenerAccess,
                         userVerified = user?.verified == true
-                    ),
+                    ).let { features ->
+                        if (BuildConfig.BUILD_B) {
+                            features.filterNot {
+                                it.route == Routes.MEDIA_RPC || it.route == Routes.EXPERIMENTAL_RPC
+                            }
+                        } else features
+                    },
                     user = user,
                     navigateToProfile = {
                         navController.navigate(Routes.PROFILE)
@@ -153,7 +160,8 @@ internal fun ComponentActivity.Kizzy(
                     },
                     onRewardedEnable = { onRewardEarned ->
                         RewardedAdsController.showRewarded(this@Kizzy, onRewardEarned)
-                    }
+                    },
+                    showQuickSettingsTile = !BuildConfig.BUILD_B
                 )
             }
             animatedComposable(Routes.WEEKLY_RECAP) {
@@ -182,6 +190,7 @@ internal fun ComponentActivity.Kizzy(
                     }
                 )
             }
+            if (!BuildConfig.BUILD_B) {
             animatedComposable(Routes.MEDIA_RPC) {
                 val viewModel by viewModels<MediaScreenViewModel>()
                 MediaRPC(
@@ -193,6 +202,7 @@ internal fun ComponentActivity.Kizzy(
                         RewardedAdsController.showRewarded(this@Kizzy, onRewardEarned)
                     }
                 )
+            }
             }
             animatedComposable(Routes.PROFILE) {
                 var loggedIn by remember {
@@ -291,6 +301,7 @@ internal fun ComponentActivity.Kizzy(
                 )
             }
 
+            if (!BuildConfig.BUILD_B) {
             val experimentalRpcViewModel by lazy {
                 viewModels<ExperimentalRpcViewmodel>()
             }
@@ -317,6 +328,7 @@ internal fun ComponentActivity.Kizzy(
                     state = experimentalRpcViewModel.value.uiState.collectAsState().value,
                     onEvent = experimentalRpcViewModel.value::onEvent
                 )
+            }
             }
         }
     }

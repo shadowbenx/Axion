@@ -96,6 +96,7 @@ fun Home(
     navigateToLogsScreen: () -> Unit,
     navigateToRemoveAds: () -> Unit,
     onRewardedEnable: (onRewardEarned: () -> Unit) -> Unit = { onRewardEarned -> onRewardEarned() },
+    showQuickSettingsTile: Boolean = true,
 ) {
     val ctx = LocalContext.current
     var homeItems by remember {
@@ -124,7 +125,7 @@ fun Home(
             ModalDrawerSheet(modifier = Modifier.width(300.dp)) {
                 SettingsDrawer(
                     user = user,
-                    showKizzyQuickieRequestItem = !KizzyTileService.tileAdded.value,
+                    showKizzyQuickieRequestItem = showQuickSettingsTile && !KizzyTileService.tileAdded.value,
                     onRequestAddTile = {
                         val cn = ComponentName(ctx, KizzyTileService::class.java)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

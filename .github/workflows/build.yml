@@ -9,11 +9,25 @@ concurrency:
 
 on:
   push:
+    branches: [master, fix/axion-build-b-permission-flow]
+  pull_request:
     branches: [master]
+    paths:
+      - '.github/workflows/build.yml'
+      - 'app/**'
+      - 'gradle/**'
+      - '**/*.gradle'
+      - '**/*.gradle.kts'
+      - 'build-logic/**'
+      - 'feature_*/**'
+      - 'common/**'
+      - 'domain/**'
+      - 'data/**'
+      - 'resources/**'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -49,7 +63,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          ./gradlew :app:assembleBuildBRelease :app:bundleBuildBRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Verify APK identity, compatibility and signing
         env:
@@ -57,49 +71,42 @@ jobs:
           AXION_EXPECTED_SIGNING_CERT_SHA256: EA1C1887E2284A84B1F84F05837C8B5D7D5186A7F8F9910339437D9E31CAD992
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/release/app-release.apk"
+          APK="app/build/outputs/apk/buildB/release/app-buildB-release.apk"
           test -s "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           BADGING="$("$BT/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='28' versionName='1.1.6'"
+          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='29' versionName='1.1.6'"
           echo "$BADGING" | grep -F "application-label:'axion'"
+          if echo "$BADGING" | grep -q "^application-debuggable"; then
+            echo "::error::Release APK is debuggable."
+            exit 1
+          fi
           if echo "$BADGING" | grep -E "uses-permission: name=.android.permission.(SYSTEM_ALERT_WINDOW|QUERY_ALL_PACKAGES|MEDIA_CONTENT_CONTROL)."; then
             echo "::error::Unexpected sensitive permission remains in the production APK."
             exit 1
           fi
           echo "$BADGING" | grep -F "sdkVersion:'26'"
+          PERMISSIONS="$("$BT/aapt" dump permissions "$APK")"
+          echo "$PERMISSIONS" | grep -F "android.permission.PACKAGE_USAGE_STATS"
+          MANIFEST="$("$BT/aapt" dump xmltree "$APK" AndroidManifest.xml)"
+          if echo "$MANIFEST" | grep -E "NotificationListener|MediaRpcService|ExperimentalRpc|DialogActivity|ShortcutsActivity|KizzyTileService|BIND_NOTIFICATION_LISTENER_SERVICE"; then
+            echo "::error::Build B unexpectedly contains notification/media RPC components."
+            exit 1
+          fi
           CERT="$("$BT/apksigner" verify --print-certs "$APK")"
           echo "$CERT"
           EXPECTED_CERT="$(printf '%s' "$AXION_EXPECTED_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
           echo "$CERT" | tr '[:upper:]' '[:lower:]' | grep -F "$EXPECTED_CERT"
           mkdir -p release
-          cp "$APK" release/AXION-1.1.6-production.apk
-          "$BT/apksigner" verify --verbose release/AXION-1.1.6-production.apk
+          cp "$APK" release/AXION-1.1.6-BUILD-B-production.apk
+          "$BT/apksigner" verify --verbose release/AXION-1.1.6-BUILD-B-production.apk
 
       - name: Upload production release
         uses: actions/upload-artifact@v4
         with:
-          name: AXION-1.1.6-PRODUCTION
+          name: AXION-1.1.6-BUILD-B-PRODUCTION
           path: |
-            release/AXION-1.1.6-production.apk
-            app/build/outputs/bundle/release/app-release.aab
+            release/AXION-1.1.6-BUILD-B-production.apk
+            app/build/outputs/bundle/buildBRelease/app-buildB-release.aab
           if-no-files-found: error
 
-      - name: Publish build logs to ci-logs branch
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/axion-ci-logs"
-          tail -n 300 build.log > "$RUNNER_TEMP/axion-ci-logs/build-tail.log" || true
-          grep -E "^e: |What went wrong|FAILED|error:|Caused by" -A4 build.log | head -200 > "$RUNNER_TEMP/axion-ci-logs/errors.log" || true
-          cd "$RUNNER_TEMP/axion-ci-logs"
-          git init
-          git checkout -b ci-logs
-          git config user.name "axion-ci"
-          git config user.email "axion-ci@users.noreply.github.com"
-          git add build-tail.log errors.log
-          git commit -m "ci log for run ${{ github.run_id }}"
-          gh auth setup-git
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git push --force origin ci-logs

@@ -9,7 +9,7 @@ concurrency:
 
 on:
   push:
-    branches: [master]
+    branches: [master, fix/axion-build-b-permission-flow]
   pull_request:
     branches: [master]
     paths:

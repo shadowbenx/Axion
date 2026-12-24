@@ -106,7 +106,13 @@ jobs:
           PACKAGE_LINE="$(grep -m1 "^package:" apk-badging.txt)"
           echo "$PACKAGE_LINE"
           echo "$PACKAGE_LINE" | grep -q "name='com.axionapp.mobile'"
-          echo "$PACKAGE_LINE" | grep -q "versionCode='28'"
+          echo "$PACKAGE_LINE" | grep -q "versionCode='29'"
+          echo "$PACKAGE_LINE" | grep -q "versionName='1.1.6'"
+          "$AAPT" dump badging "$APK" | grep -F "application-label:'axion'"
+          if "$AAPT" dump badging "$APK" | grep -q "^application-debuggable"; then
+            echo "::error::Release APK is debuggable."
+            exit 1
+          fi
           echo "SDK and ABI metadata:"
           grep -E "^(sdkVersion|targetSdkVersion|native-code):" apk-badging.txt || true
 

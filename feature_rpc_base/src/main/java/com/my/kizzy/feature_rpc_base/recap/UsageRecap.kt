@@ -9,7 +9,7 @@ import java.util.Calendar
 import java.util.Locale
 
 data class AppUsage(val packageName: String, val label: String, val millis: Long)
-data class DayUsage(val dayLabel: String, val millis: Long)
+data class DayUsage(val dayLabel: String, val millis: Long, val topApps: List<AppUsage> = emptyList())
 
 data class WeeklyRecap(
     val totalMillis: Long,
@@ -67,6 +67,7 @@ object UsageRecap {
             val start = startOfDay(daysAgo)
             val end = if (daysAgo == 0) now else startOfDay(daysAgo - 1)
             var dayTotal = 0L
+            val dayApps = LinkedHashMap<String, Long>()
             val stats = try {
                 usm.queryAndAggregateUsageStats(start, end)
             } catch (e: Exception) {
@@ -83,8 +84,12 @@ object UsageRecap {
                 if (!ok) continue
                 dayTotal += t
                 perApp[pkg] = (perApp[pkg] ?: 0L) + t
+                dayApps[pkg] = (dayApps[pkg] ?: 0L) + t
             }
-            days.add(DayUsage(dayFormat.format(start), dayTotal))
+            val appsForDay = dayApps.entries
+                .sortedByDescending { it.value }
+                .map { AppUsage(it.key, labelOf(context, it.key), it.value) }
+            days.add(DayUsage(dayFormat.format(start), dayTotal, appsForDay))
         }
 
         val top = perApp.entries

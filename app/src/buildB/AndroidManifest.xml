@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!-- Build B deliberately excludes notification-listener/media-RPC entry points. -->
+        <service
+            android:name="com.my.kizzy.feature_rpc_base.services.NotificationListener"
+            tools:node="remove" />
+        <service
+            android:name="com.my.kizzy.feature_rpc_base.services.MediaRpcService"
+            tools:node="remove" />
+        <service
+            android:name="com.my.kizzy.feature_rpc_base.services.ExperimentalRpc"
+            tools:node="remove" />
+        <service
+            android:name="com.my.kizzy.feature_rpc_base.services.KizzyTileService"
+            tools:node="remove" />
+        <activity
+            android:name="com.my.kizzy.feature_rpc_base.services.DialogActivity"
+            tools:node="remove" />
+        <activity
+            android:name="com.my.kizzy.feature_rpc_base.services.ShortcutsActivity"
+            tools:node="remove" />
+        <activity android:name=".MainActivity">
+            <meta-data
+                android:name="android.app.shortcuts"
+                tools:node="remove" />
+        </activity>
+    </application>
+</manifest>

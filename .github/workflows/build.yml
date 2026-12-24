@@ -10,10 +10,19 @@ concurrency:
 on:
   push:
     branches: [master]
+  pull_request:
+    branches: [master]
+    paths:
+      - '.github/workflows/build.yml'
+      - 'app/**'
+      - 'gradle/**'
+      - '**/*.gradle'
+      - '**/*.gradle.kts'
+      - 'build-logic/**'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -61,8 +70,12 @@ jobs:
           test -s "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           BADGING="$("$BT/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='28' versionName='1.1.6'"
+          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='29' versionName='1.1.6'"
           echo "$BADGING" | grep -F "application-label:'axion'"
+          if echo "$BADGING" | grep -q "^application-debuggable"; then
+            echo "::error::Release APK is debuggable."
+            exit 1
+          fi
           if echo "$BADGING" | grep -E "uses-permission: name=.android.permission.(SYSTEM_ALERT_WINDOW|QUERY_ALL_PACKAGES|MEDIA_CONTENT_CONTROL)."; then
             echo "::error::Unexpected sensitive permission remains in the production APK."
             exit 1
@@ -85,21 +98,3 @@ jobs:
             app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
-      - name: Publish build logs to ci-logs branch
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/axion-ci-logs"
-          tail -n 300 build.log > "$RUNNER_TEMP/axion-ci-logs/build-tail.log" || true
-          grep -E "^e: |What went wrong|FAILED|error:|Caused by" -A4 build.log | head -200 > "$RUNNER_TEMP/axion-ci-logs/errors.log" || true
-          cd "$RUNNER_TEMP/axion-ci-logs"
-          git init
-          git checkout -b ci-logs
-          git config user.name "axion-ci"
-          git config user.email "axion-ci@users.noreply.github.com"
-          git add build-tail.log errors.log
-          git commit -m "ci log for run ${{ github.run_id }}"
-          gh auth setup-git
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git push --force origin ci-logs

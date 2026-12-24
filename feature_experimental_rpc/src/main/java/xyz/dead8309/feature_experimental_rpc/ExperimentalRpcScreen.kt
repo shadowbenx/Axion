@@ -13,7 +13,6 @@
 package xyz.dead8309.feature_experimental_rpc
 
 import android.content.Intent
-import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +56,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.my.kizzy.data.rpc.TemplateKeys
 import com.my.kizzy.feature_rpc_base.AppUtils
+import com.my.kizzy.feature_rpc_base.openNotificationAccessSettings
+import com.my.kizzy.feature_rpc_base.openUsageAccessSettings
 import com.my.kizzy.feature_rpc_base.services.AppDetectionService
 import com.my.kizzy.feature_rpc_base.services.CustomRpcService
 import com.my.kizzy.feature_rpc_base.services.ExperimentalRpc
@@ -124,7 +125,7 @@ fun ExperimentalRpcScreen(
                     icon = Icons.Default.AppsOutage,
                 ) {
                     when (hasUsageAccess) {
-                        false -> context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        false -> context.openUsageAccessSettings()
                         else -> Unit
                     }
                 }
@@ -138,7 +139,7 @@ fun ExperimentalRpcScreen(
                     icon = Icons.Default.Warning,
                 ) {
                     if (!hasNotificationAccess) {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        context.openNotificationAccessSettings()
                     }
                 }
             }

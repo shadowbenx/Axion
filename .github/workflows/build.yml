@@ -81,9 +81,9 @@ jobs:
             exit 1
           fi
           echo "$BADGING" | grep -F "sdkVersion:'26'"
-          PERMISSIONS="$(\"$BT/aapt\" dump permissions \"$APK\")"
+          PERMISSIONS="$("$BT/aapt" dump permissions "$APK")"
           echo "$PERMISSIONS" | grep -F "android.permission.PACKAGE_USAGE_STATS"
-          MANIFEST="$(\"$BT/aapt\" dump xmltree \"$APK\" AndroidManifest.xml)"
+          MANIFEST="$("$BT/aapt" dump xmltree "$APK" AndroidManifest.xml)"
           if echo "$MANIFEST" | grep -E "NotificationListener|MediaRpcService|ExperimentalRpc|DialogActivity|ShortcutsActivity|KizzyTileService|BIND_NOTIFICATION_LISTENER_SERVICE"; then
             echo "::error::Build B unexpectedly contains notification/media RPC components."
             exit 1
@@ -101,7 +101,7 @@ jobs:
         with:
           name: AXION-1.1.6-BUILD-B-PRODUCTION
           path: |
-            release/AXION-1.1.6-production.apk
+            release/AXION-1.1.6-BUILD-B-production.apk
             app/build/outputs/bundle/buildBRelease/app-buildB-release.aab
           if-no-files-found: error
 

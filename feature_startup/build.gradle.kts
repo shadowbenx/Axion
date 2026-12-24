@@ -13,4 +13,5 @@ dependencies {
     implementation (libs.material.icons.extended)
     implementation (libs.accompanist.permission)
     implementation (libs.kotlinx.serialization.json)
+    implementation (projects.featureRpcBase)
 }

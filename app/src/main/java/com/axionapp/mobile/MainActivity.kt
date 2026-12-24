@@ -86,6 +86,8 @@ class MainActivity : AppCompatActivity() {
             mode == AppOpsManager.MODE_ALLOWED
         } catch (_: PackageManager.NameNotFoundException) {
             false
+        } catch (_: SecurityException) {
+            false
         }
     }
 

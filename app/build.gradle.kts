@@ -21,6 +21,9 @@ android {
     // Release signing: values come from the environment (set by the GitHub Actions release workflow).
     signingConfigs {
         create("axionRelease") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
             val keystorePath = System.getenv("AXION_KEYSTORE_FILE")
             if (!keystorePath.isNullOrEmpty()) {
                 storeFile = file(keystorePath)

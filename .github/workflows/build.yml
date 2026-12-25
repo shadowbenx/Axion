@@ -61,13 +61,22 @@ jobs:
           test -s "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           BADGING="$("$BT/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='30' versionName='1.1.6'"
+          echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='31' versionName='1.1.6'"
           echo "$BADGING" | grep -F "application-label:'axion'"
+          if echo "$BADGING" | grep -F "provides-component:'notification-listener'"; then
+            echo "::error::NotificationListener service is still packaged in the production APK."
+            exit 1
+          fi
           if echo "$BADGING" | grep -E "uses-permission: name=.android.permission.(SYSTEM_ALERT_WINDOW|QUERY_ALL_PACKAGES|MEDIA_CONTENT_CONTROL)."; then
             echo "::error::Unexpected sensitive permission remains in the production APK."
             exit 1
           fi
           echo "$BADGING" | grep -F "sdkVersion:'26'"
+          VERIFY_OUTPUT="$("$BT/apksigner" verify --verbose "$APK")"
+          echo "$VERIFY_OUTPUT"
+          echo "$VERIFY_OUTPUT" | grep -F "Verified using v1 scheme (JAR signing): true"
+          echo "$VERIFY_OUTPUT" | grep -F "Verified using v2 scheme (APK Signature Scheme v2): true"
+          echo "$VERIFY_OUTPUT" | grep -F "Verified using v3 scheme (APK Signature Scheme v3): true"
           CERT="$("$BT/apksigner" verify --print-certs "$APK")"
           echo "$CERT"
           EXPECTED_CERT="$(printf '%s' "$AXION_EXPECTED_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"

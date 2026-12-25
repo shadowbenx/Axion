@@ -74,7 +74,7 @@ jobs:
 
       - name: Verify APK signature, certificate, version and device compatibility
         env:
-          EXPECTED_CERT_SHA256: ${{ secrets.AXION_EXPECTED_SIGNING_CERT_SHA256 }}
+          EXPECTED_CERT_SHA256: EA1C1887E2284A84B1F84F05837C8B5D7D5186A7F8F9910339437D9E31CAD992
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
@@ -85,7 +85,11 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
 
-          "$APKSIGNER" verify --verbose "$APK"
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose "$APK")"
+          echo "$VERIFY_OUTPUT"
+          echo "$VERIFY_OUTPUT" | grep -F "Verified using v1 scheme (JAR signing): true"
+          echo "$VERIFY_OUTPUT" | grep -F "Verified using v2 scheme (APK Signature Scheme v2): true"
+          echo "$VERIFY_OUTPUT" | grep -F "Verified using v3 scheme (APK Signature Scheme v3): true"
           "$APKSIGNER" verify --print-certs "$APK" | tee apksigner-certificate.txt
           CERT_SHA256="$(sed -n 's/.*certificate SHA-256 digest: //p' apksigner-certificate.txt | head -1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           test -n "$CERT_SHA256"
@@ -106,7 +110,12 @@ jobs:
           PACKAGE_LINE="$(grep -m1 "^package:" apk-badging.txt)"
           echo "$PACKAGE_LINE"
           echo "$PACKAGE_LINE" | grep -q "name='com.axionapp.mobile'"
-          echo "$PACKAGE_LINE" | grep -q "versionCode='30'"
+          echo "$PACKAGE_LINE" | grep -q "versionCode='31'"
+          grep -F "application-label:'axion'" apk-badging.txt
+          if grep -F "provides-component:'notification-listener'" apk-badging.txt; then
+            echo "::error::NotificationListener service is still packaged in the production APK."
+            exit 1
+          fi
           echo "SDK and ABI metadata:"
           grep -E "^(sdkVersion|targetSdkVersion|native-code):" apk-badging.txt || true
 

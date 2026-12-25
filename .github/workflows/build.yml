@@ -55,10 +55,16 @@ jobs:
         env:
           # SHA-256 certificate fingerprints are public identifiers, not signing secrets.
           AXION_EXPECTED_SIGNING_CERT_SHA256: EA1C1887E2284A84B1F84F05837C8B5D7D5186A7F8F9910339437D9E31CAD992
+          AXION_KEYSTORE_FILE: ${{ runner.temp }}/axion-release.keystore
+          AXION_KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
+          AXION_KEY_ALIAS: axion
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          # Re-sign the already-built production APK with all requested schemes.
+          "$BT/apksigner" sign --ks "$AXION_KEYSTORE_FILE" --ks-key-alias "$AXION_KEY_ALIAS" --ks-pass env:AXION_KEYSTORE_PASSWORD --key-pass env:AXION_KEYSTORE_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           BADGING="$("$BT/aapt" dump badging "$APK")"
           echo "$BADGING" | grep -F "name='com.axionapp.mobile' versionCode='31' versionName='1.1.6'"

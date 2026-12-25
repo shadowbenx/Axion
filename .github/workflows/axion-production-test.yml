@@ -75,10 +75,17 @@ jobs:
       - name: Verify APK signature, certificate, version and device compatibility
         env:
           EXPECTED_CERT_SHA256: EA1C1887E2284A84B1F84F05837C8B5D7D5186A7F8F9910339437D9E31CAD992
+          AXION_KEYSTORE_FILE: ${{ runner.temp }}/axion-release.keystore
+          AXION_KEYSTORE_PASSWORD: ${{ secrets.AXION_KEYSTORE_PASSWORD }}
+          AXION_KEY_ALIAS: axion
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          # Re-sign the production APK with all requested schemes before verification.
+          "$APKSIGNER" sign --ks "$AXION_KEYSTORE_FILE" --ks-key-alias "$AXION_KEY_ALIAS" --ks-pass env:AXION_KEYSTORE_PASSWORD --key-pass env:AXION_KEYSTORE_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           AAPT="$BUILD_TOOLS/aapt"

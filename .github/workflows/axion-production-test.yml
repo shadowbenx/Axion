@@ -106,7 +106,7 @@ jobs:
           PACKAGE_LINE="$(grep -m1 "^package:" apk-badging.txt)"
           echo "$PACKAGE_LINE"
           echo "$PACKAGE_LINE" | grep -q "name='com.axionapp.mobile'"
-          echo "$PACKAGE_LINE" | grep -q "versionCode='28'"
+          echo "$PACKAGE_LINE" | grep -q "versionCode='30'"
           echo "SDK and ABI metadata:"
           grep -E "^(sdkVersion|targetSdkVersion|native-code):" apk-badging.txt || true
 

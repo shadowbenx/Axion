@@ -13,7 +13,7 @@ Deno.serve(async(req:Request)=>{
   const b=await req.json();
   const email=typeof b.email==="string"?b.email.trim().toLowerCase():"";
   const token=typeof b.verification_token==="string"?b.verification_token:"";
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>254||!/^[a-f0-9]{64}$/.test(token))return out(400,{error:"Verify the purchase email before restoring access."});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||!/^[a-f0-9]{64}$/.test(token))return out(400,{error:"Verify the purchase email before restoring access."});
   const ip=req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
   const allowed=await rpc("axion_consume_rate_limit",{p_action:"restore_email",p_key_hash:await hash(ip+":"+email),p_limit:5,p_window_seconds:3600});
   if(allowed!==true)return out(429,{error:"Too many restoration attempts. Try again later."});

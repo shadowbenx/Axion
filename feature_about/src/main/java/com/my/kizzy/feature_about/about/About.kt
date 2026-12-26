@@ -76,8 +76,8 @@ fun About(
             }
             item {
                 SettingItem(
-                    title = "Axion website",
-                    description = "Visit the official AXION website",
+                    title = "axion.site.je",
+                    description = "",
                     icon = Icons.Outlined.Language
                 ) {
                     openUrl("https://axion.site.je")

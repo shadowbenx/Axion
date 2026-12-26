@@ -69,6 +69,11 @@ async function getVerifiedPurchase(reference: string, email: string) {
   if (!/^axion_[a-f0-9]{32}$/.test(reference)) throw new Error("Enter a valid Paystack reference.");
   const rows = await rpc("axion_get_purchase_v3", { p_reference: reference });
   const p = Array.isArray(rows) ? rows[0] : null;
+  console.info("AXION diagnostic: purchase lookup completed", {
+    found: !!p,
+    emailMatches: !!p && String(p.customer_email || "").toLowerCase() === email,
+    recipientDomain: email.split("@")[1] || "unknown",
+  });
   if (!p || String(p.customer_email || "").toLowerCase() !== email) {
     throw new Error("The reference does not match this email address.");
   }
@@ -91,9 +96,19 @@ async function getVerifiedPurchase(reference: string, email: string) {
     });
     throw new Error("Paystack has not confirmed a successful, matching payment yet.");
   }
+  console.info("AXION diagnostic: Paystack payment confirmed", {
+    transactionStatus: t?.status,
+    currencyMatches: t?.currency === p.currency,
+    amountMatches: t?.amount === p.amount_kobo,
+    emailMatches: String(t?.customer?.email || "").trim().toLowerCase() === email,
+  });
   return p;
 }
 async function sendBrevoEmail(to: string, code: string) {
+  console.info("AXION diagnostic: Brevo send called", {
+    recipientDomain: to.split("@")[1] || "unknown",
+    senderConfigured: !!FROM,
+  });
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
@@ -104,6 +119,11 @@ async function sendBrevoEmail(to: string, code: string) {
       textContent: `Your AXION payment verification code is ${code}. It expires in 10 minutes and can only be used once. If you did not make this payment, ignore this email.`,
       htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;background:#100d1a;color:#fff;border-radius:16px"><h1 style="color:#a78bfa">Confirm your AXION payment</h1><p>Enter this code in AXION to verify your Paystack payment:</p><div style="font-size:30px;font-weight:700;letter-spacing:6px;padding:18px;background:#211a32;border-radius:12px;text-align:center">${code}</div><p>This code expires in <b>10 minutes</b> and can only be used once.</p><p style="color:#aaa;font-size:12px">If you did not make this payment, ignore this email.</p></div>`,
     }),
+  });
+  console.info("AXION diagnostic: Brevo HTTP response received", {
+    httpStatus: response.status,
+    accepted: response.ok,
+    recipientDomain: to.split("@")[1] || "unknown",
   });
   if (!response.ok) {
     const detail = (await response.text().catch(() => "")).slice(0, 500);
@@ -123,11 +143,23 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return out(405, { error: "Method not allowed" });
   try {
+    console.info("AXION diagnostic: request received", {
+      method: req.method,
+      functionVersion: 13,
+    });
     const required: Record<string, string | undefined> = {
       SUPABASE_URL: URL0, SUPABASE_SERVICE_ROLE_KEY: KEY, BREVO_API_KEY,
       EMAIL_FROM: FROM, AXION_OTP_PEPPER: PEPPER, PAYSTACK_SECRET_KEY: PAY,
     };
     const missing = Object.entries(required).filter(([, value]) => !value).map(([name]) => name);
+    console.info("AXION diagnostic: secret presence", {
+      SUPABASE_URL: !!URL0,
+      SUPABASE_SERVICE_ROLE_KEY: !!KEY,
+      BREVO_API_KEY: !!BREVO_API_KEY,
+      EMAIL_FROM: !!FROM,
+      AXION_OTP_PEPPER: !!PEPPER,
+      PAYSTACK_SECRET_KEY: !!PAY,
+    });
     if (missing.length) {
       console.error("AXION email verification missing secrets", missing);
       return out(503, { error: `Payment email verification is not configured. Missing: ${missing.join(", ")}.` });
@@ -136,6 +168,12 @@ Deno.serve(async (req: Request) => {
     const action = body.action;
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const reference = typeof body.reference === "string" ? body.reference.trim() : "";
+    console.info("AXION diagnostic: request parsed", {
+      action,
+      emailPresent: !!email,
+      recipientDomain: email.split("@")[1] || "unknown",
+      referencePresent: !!reference,
+    });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return out(400, { error: "Enter a valid email address." });
     }
@@ -153,8 +191,13 @@ Deno.serve(async (req: Request) => {
       await getVerifiedPurchase(reference, email);
       await rpc("axion_cleanup_expired_email_verifications", {});
       const code = randomCode();
+      console.info("AXION diagnostic: verification code generated", {
+        codeGenerated: true,
+        expiresInSeconds: 600,
+      });
       const codeHash = await hash(`${PEPPER}:${email}:${reference}:${code}`);
       await rpc("axion_store_email_code", { p_email: email, p_code_hash: codeHash });
+      console.info("AXION diagnostic: verification code stored", { stored: true });
       const providerMessageId = await sendBrevoEmail(email, code);
       return out(200, { success: true, expires_in_seconds: 600, provider_message_id: providerMessageId });
     }

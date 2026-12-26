@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.my.kizzy.preference.Prefs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -39,10 +40,24 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     var code by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var codeSent by remember { mutableStateOf(false) }
+    var codeExpiresAt by remember { mutableLongStateOf(0L) }
+    var secondsRemaining by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var success by remember { mutableStateOf(false) }
     var adFreeActive by remember { mutableStateOf(Prefs.isAdFree()) }
+
+    LaunchedEffect(codeSent, codeExpiresAt) {
+        if (codeSent && codeExpiresAt > 0L) {
+            while (true) {
+                val remaining = ((codeExpiresAt - System.currentTimeMillis() + 999L) / 1000L)
+                    .coerceAtLeast(0L).toInt()
+                secondsRemaining = remaining
+                if (remaining == 0) break
+                delay(1000L)
+            }
+        }
+    }
 
     fun apply(result: org.json.JSONObject) {
         val accessToken = result.optString("access_token")
@@ -60,6 +75,8 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
         code = ""
         token = ""
         codeSent = false
+        codeExpiresAt = 0L
+        secondsRemaining = 0
         success = true
     }
 
@@ -79,8 +96,11 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 val result = AxionPaymentApi.sendPaymentCode(email.trim().lowercase(), reference.trim())
                 codeSent = result.optBoolean("success")
                 if (!codeSent) error("Could not send the verification code.")
+                codeExpiresAt = System.currentTimeMillis() + 600_000L
+                secondsRemaining = 600
+                code = ""
                 Prefs[Prefs.PAYMENT_EMAIL] = email.trim().lowercase()
-                message = "Paystack confirmed the payment. Check your email for the code. It expires in 10 minutes."
+                message = "AXION submitted your code to the email provider. Check Inbox, Spam and Promotions. The code expires in 10 minutes."
             } catch (e: Exception) { message = e.message ?: "Could not send the verification code." }
             finally { loading = false }
         }
@@ -177,12 +197,16 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                 email = it
                 confirmed = false
                 codeSent = false
+                codeExpiresAt = 0L
+                secondsRemaining = 0
                 code = ""
                 token = ""
             }, modifier = Modifier.fillMaxWidth(), label = { Text("Email for your Paystack receipt") }, singleLine = true)
             OutlinedTextField(value = reference, onValueChange = {
                 reference = it.trim()
                 codeSent = false
+                codeExpiresAt = 0L
+                secondsRemaining = 0
                 code = ""
                 token = ""
             }, modifier = Modifier.fillMaxWidth(), label = { Text("Paystack payment reference") },
@@ -223,6 +247,14 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                     Text(if (codeSent) "Resend verification code" else "Check payment & send code")
                 }
                 if (codeSent) {
+                    Text(
+                        if (secondsRemaining > 0) {
+                            "Code expires in ${secondsRemaining / 60}:${(secondsRemaining % 60).toString().padStart(2, "0")}"
+                        } else {
+                            "Code expired. Request a new verification code."
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     OutlinedTextField(value = code, onValueChange = {
                         code = it.uppercase().filter(Char::isLetterOrDigit).take(8)
                     }, modifier = Modifier.fillMaxWidth(), label = { Text("8-character code (5 digits, 3 letters)") }, singleLine = true)

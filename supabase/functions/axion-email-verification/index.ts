@@ -110,6 +110,14 @@ async function sendBrevoEmail(to: string, code: string) {
     console.error("Brevo rejected AXION verification email", response.status, detail);
     throw new Error(`Brevo email delivery failed (HTTP ${response.status}): ${detail || "No error details returned"}`);
   }
+  const result = await response.json().catch(() => null);
+  const messageId = typeof result?.messageId === "string" ? result.messageId : "";
+  console.info("AXION OTP accepted by Brevo", {
+    httpStatus: response.status,
+    messageId: messageId || "not-returned",
+    recipientDomain: to.split("@")[1] || "unknown",
+  });
+  return messageId;
 }
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -147,8 +155,8 @@ Deno.serve(async (req: Request) => {
       const code = randomCode();
       const codeHash = await hash(`${PEPPER}:${email}:${reference}:${code}`);
       await rpc("axion_store_email_code", { p_email: email, p_code_hash: codeHash });
-      await sendBrevoEmail(email, code);
-      return out(200, { success: true, expires_in_seconds: 600 });
+      const providerMessageId = await sendBrevoEmail(email, code);
+      return out(200, { success: true, expires_in_seconds: 600, provider_message_id: providerMessageId });
     }
     if (action === "verify_payment") {
       if (!await limited(req, email, "payment_code_verify", 10, 3600)) {

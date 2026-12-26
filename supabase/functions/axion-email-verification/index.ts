@@ -145,7 +145,7 @@ Deno.serve(async (req: Request) => {
   try {
     console.info("AXION diagnostic: request received", {
       method: req.method,
-      functionVersion: 13,
+      functionVersion: 14,
     });
     const required: Record<string, string | undefined> = {
       SUPABASE_URL: URL0, SUPABASE_SERVICE_ROLE_KEY: KEY, BREVO_API_KEY,
@@ -178,13 +178,17 @@ Deno.serve(async (req: Request) => {
       return out(400, { error: "Enter a valid email address." });
     }
     if (action === "send_payment") {
-      if (!await limited(req, email, "payment_code_send", 3, 3600)) {
+      if (!await limited(req, email, "payment_code_send", 5, 3600)) {
+        console.warn("AXION rate limit blocked request", { action: "payment_code_send", scope: "email_plus_ip", limit: 5, windowSeconds: 3600 });
         return out(429, { error: "Too many code requests. Try again later." });
       }
       const addressAllowed = await rpc("axion_consume_rate_limit", {
-        p_action: "payment_code_send_email", p_key_hash: await hash(email), p_limit: 3, p_window_seconds: 3600,
+        p_action: "payment_code_send_email", p_key_hash: await hash(email), p_limit: 5, p_window_seconds: 3600,
       });
-      if (addressAllowed !== true) return out(429, { error: "This email has requested too many codes. Try again later." });
+      if (addressAllowed !== true) {
+        console.warn("AXION rate limit blocked request", { action: "payment_code_send_email", scope: "email_only", limit: 5, windowSeconds: 3600 });
+        return out(429, { error: "This email has requested too many codes. Try again later." });
+      }
 
       // Never send a code until Paystack confirms a successful transaction with matching
       // reference, amount, currency and receipt email.

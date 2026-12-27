@@ -1,6 +1,6 @@
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const RECOVERY_PEPPER = Deno.env.get("AXION_OTP_PEPPER")!;
+const RECOVERY_PEPPERS = [Deno.env.get("AXION_OTP_PEPPER"), Deno.env.get("VERIFICATION_CODE_PEPPER")].filter((value): value is string => Boolean(value));
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return out(405, { error: "Method not allowed." });
 
   try {
-    if (![SUPABASE_URL, SERVICE_ROLE_KEY, RECOVERY_PEPPER].every(Boolean)) {
+    if (![SUPABASE_URL, SERVICE_ROLE_KEY].every(Boolean) || RECOVERY_PEPPERS.length === 0) {
       return out(503, { error: "Purchase recovery is not configured." });
     }
 
@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const candidates = [...new Set([code, code.replace(/-/g, "")])];
-    const submittedCodeHash = await hash(`${RECOVERY_PEPPER}:${code}`);
+    const submittedCodeHash = await hash(code);
     if (await rpc("axion_consume_rate_limit", {
       p_action: "restore_recovery_code",
       p_key_hash: await hash(ip + ":" + submittedCodeHash),
@@ -79,16 +79,19 @@ Deno.serve(async (req: Request) => {
     }
 
     let item: Record<string, unknown> | null = null;
-    for (const candidate of candidates) {
-      const recoveryHash = await hash(`${RECOVERY_PEPPER}:${candidate}`);
-      const rows = await rpc("axion_restore_entitlement_by_recovery_code", {
-        p_recovery_hash: recoveryHash,
-      });
-      const found = Array.isArray(rows) ? rows[0] : null;
-      if (found?.success === true) {
-        item = found;
-        break;
+    for (const pepper of RECOVERY_PEPPERS) {
+      for (const candidate of candidates) {
+        const recoveryHash = await hash(`${pepper}:${candidate}`);
+        const rows = await rpc("axion_restore_entitlement_by_recovery_code", {
+          p_recovery_hash: recoveryHash,
+        });
+        const found = Array.isArray(rows) ? rows[0] : null;
+        if (found?.success === true) {
+          item = found;
+          break;
+        }
       }
+      if (item) break;
     }
 
     if (!item) {

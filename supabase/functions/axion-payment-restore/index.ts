@@ -68,19 +68,19 @@ Deno.serve(async (req: Request) => {
     }
 
     const candidates = [...new Set([code, code.replace(/-/g, "")])];
-    let item: Record<string, unknown> | null = null;
+    const submittedCodeHash = await hash(`${RECOVERY_PEPPER}:${code}`);
+    if (await rpc("axion_consume_rate_limit", {
+      p_action: "restore_recovery_code",
+      p_key_hash: await hash(ip + ":" + submittedCodeHash),
+      p_limit: 5,
+      p_window_seconds: 3600,
+    }) !== true) {
+      return out(429, { error: "Too many attempts with this recovery code. Try again later." });
+    }
 
+    let item: Record<string, unknown> | null = null;
     for (const candidate of candidates) {
       const recoveryHash = await hash(`${RECOVERY_PEPPER}:${candidate}`);
-      if (await rpc("axion_consume_rate_limit", {
-        p_action: "restore_recovery_code",
-        p_key_hash: await hash(ip + ":" + recoveryHash),
-        p_limit: 5,
-        p_window_seconds: 3600,
-      }) !== true) {
-        return out(429, { error: "Too many attempts with this recovery code. Try again later." });
-      }
-
       const rows = await rpc("axion_restore_entitlement_by_recovery_code", {
         p_recovery_hash: recoveryHash,
       });

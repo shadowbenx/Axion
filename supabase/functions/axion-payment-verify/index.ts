@@ -1,7 +1,7 @@
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const PAYSTACK_SECRET_KEY = Deno.env.get("PAYSTACK_SECRET_KEY")!;
-const RECOVERY_PEPPER = Deno.env.get("AXION_OTP_PEPPER")!;
+const RECOVERY_PEPPER = Deno.env.get("AXION_OTP_PEPPER") ?? Deno.env.get("VERIFICATION_CODE_PEPPER") ?? "";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",

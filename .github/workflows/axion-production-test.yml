@@ -84,10 +84,10 @@ jobs:
           test -s "$APK"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           APKSIGNER="$BUILD_TOOLS/apksigner"
-          # Re-sign the production APK with all requested schemes before verification.
-          "$APKSIGNER" sign --ks "$AXION_KEYSTORE_FILE" --ks-key-alias "$AXION_KEY_ALIAS" --ks-pass env:AXION_KEYSTORE_PASSWORD --key-pass env:AXION_KEYSTORE_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK"
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          APKSIGNER="$BUILD_TOOLS/apksigner"
+          # Explicitly set the signing verifier's compatibility floor so apksigner emits
+          # the legacy JAR signature as well as v2/v3. This does not change the APK manifest
+          # minSdkVersion or the devices the app can install on.
+          "$APKSIGNER" sign --ks "$AXION_KEYSTORE_FILE" --ks-key-alias "$AXION_KEY_ALIAS" --ks-pass env:AXION_KEYSTORE_PASSWORD --key-pass env:AXION_KEYSTORE_PASSWORD --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK"
           AAPT="$BUILD_TOOLS/aapt"
           test -x "$APKSIGNER"
           test -x "$AAPT"
@@ -102,16 +102,12 @@ jobs:
           test -n "$CERT_SHA256"
           echo "Release signing certificate SHA-256: $CERT_SHA256"
 
-          if [ -n "$EXPECTED_CERT_SHA256" ]; then
-            EXPECTED="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
-            if [ "$CERT_SHA256" != "$EXPECTED" ]; then
-              echo "::error::Release APK signing certificate does not match AXION_EXPECTED_SIGNING_CERT_SHA256."
-              exit 1
-            fi
-            echo "Signing certificate matches the configured v1.1.5 certificate fingerprint."
-          else
-            echo "::warning::AXION_EXPECTED_SIGNING_CERT_SHA256 is not configured; compare the printed fingerprint with the v1.1.5 APK before installing over it."
+          EXPECTED="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          if [ "$CERT_SHA256" != "$EXPECTED" ]; then
+            echo "::error::Release APK signing certificate does not match the required AXION fingerprint."
+            exit 1
           fi
+          echo "Signing certificate matches the required AXION fingerprint."
 
           "$AAPT" dump badging "$APK" | tee apk-badging.txt
           PACKAGE_LINE="$(grep -m1 "^package:" apk-badging.txt)"

@@ -1,6 +1,9 @@
 package com.my.kizzy.feature_settings
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.webkit.WebResourceRequest
@@ -11,18 +14,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.my.kizzy.preference.Prefs
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -31,252 +35,297 @@ import kotlinx.coroutines.launch
 fun RemoveAdsScreen(onBackPressed: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
     var email by remember { mutableStateOf(Prefs[Prefs.PAYMENT_EMAIL, ""]) }
     var confirmed by remember { mutableStateOf(false) }
     var priceRegion by remember { mutableStateOf("ng") }
     var reference by remember { mutableStateOf(Prefs[Prefs.PAYMENT_PENDING_REFERENCE, ""]) }
     var checkoutUrl by remember { mutableStateOf(Prefs[Prefs.PAYMENT_CHECKOUT_URL, ""]) }
     var showCheckout by remember { mutableStateOf(false) }
-    var code by remember { mutableStateOf("") }
-    var token by remember { mutableStateOf("") }
-    var codeSent by remember { mutableStateOf(false) }
-    var codeExpiresAt by remember { mutableLongStateOf(0L) }
-    var secondsRemaining by remember { mutableIntStateOf(0) }
+    var recoveryCode by remember { mutableStateOf(Prefs[Prefs.PAYMENT_RECOVERY_CODE, ""]) }
+    var recoveryCodeIssued by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var success by remember { mutableStateOf(false) }
     var adFreeActive by remember { mutableStateOf(Prefs.isAdFree()) }
 
-    LaunchedEffect(codeSent, codeExpiresAt) {
-        if (codeSent && codeExpiresAt > 0L) {
-            while (true) {
-                val remaining = ((codeExpiresAt - System.currentTimeMillis() + 999L) / 1000L)
-                    .coerceAtLeast(0L).toInt()
-                secondsRemaining = remaining
-                if (remaining == 0) break
-                delay(1000L)
-            }
-        }
+    val referencePattern = Regex("^axion_[a-f0-9]{32}$")
+    val recoveryPattern = Regex("^AXN-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$")
+
+    fun copyCode(value: String) {
+        if (value.isBlank()) return
+        clipboard.setPrimaryClip(ClipData.newPlainText("AXION recovery code", value))
+        message = "Recovery code copied. Keep it somewhere safe outside this phone too."
     }
 
-    fun apply(result: org.json.JSONObject) {
+    fun applyEntitlement(result: org.json.JSONObject, restoring: Boolean = false) {
         val accessToken = result.optString("access_token")
         require(Regex("^[a-f0-9]{64}$").matches(accessToken)) {
-            "Payment was verified, but a secure access token was not returned. Contact AXION support."
+            "Your purchase was confirmed, but a secure access token was not returned. Contact AXION support."
         }
         Prefs[Prefs.ACCESS_TOKEN] = accessToken
         Prefs[Prefs.AD_FREE_LIFETIME] = true
         Prefs[Prefs.AD_FREE_UNTIL] = 0L
         adFreeActive = true
+
+        val issuedCode = result.optString("recovery_code").takeIf { recoveryPattern.matches(it) }
+        if (issuedCode != null) {
+            Prefs[Prefs.PAYMENT_RECOVERY_CODE] = issuedCode
+            recoveryCode = issuedCode
+            recoveryCodeIssued = issuedCode
+        } else {
+            val previouslySaved = Prefs[Prefs.PAYMENT_RECOVERY_CODE, ""]
+            if (previouslySaved.isNotBlank()) recoveryCode = previouslySaved
+            recoveryCodeIssued = if (restoring) recoveryCode else ""
+        }
+
         Prefs.remove(Prefs.PAYMENT_PENDING_REFERENCE)
         Prefs.remove(Prefs.PAYMENT_CHECKOUT_URL)
         reference = ""
         checkoutUrl = ""
-        code = ""
-        token = ""
-        codeSent = false
-        codeExpiresAt = 0L
-        secondsRemaining = 0
         success = true
     }
 
-    fun sendCode() {
-        if (loading) return
-        if (!Regex("^axion_[a-f0-9]{32}$").matches(reference.trim())) {
-            message = "Complete Paystack checkout first, or enter the exact reference from your receipt."
-            return
-        }
-        if (email.isBlank()) {
-            message = "Enter the email address used for your Paystack payment."
-            return
-        }
-        scope.launch {
-            loading = true
-            try {
-                val result = AxionPaymentApi.sendPaymentCode(email.trim().lowercase(), reference.trim())
-                codeSent = result.optBoolean("success")
-                if (!codeSent) error("Could not send the verification code.")
-                codeExpiresAt = System.currentTimeMillis() + 600_000L
-                secondsRemaining = 600
-                code = ""
-                Prefs[Prefs.PAYMENT_EMAIL] = email.trim().lowercase()
-                message = "AXION submitted your code to the email provider. Check Inbox, Spam and Promotions. The code expires in 10 minutes."
-            } catch (e: Exception) { message = e.message ?: "Could not send the verification code." }
-            finally { loading = false }
-        }
-    }
-
     fun verifyPayment() {
-        if (loading || code.length != 8) return
-        if (!Regex("^axion_[a-f0-9]{32}$").matches(reference.trim())) {
-            message = "Enter the exact Paystack reference for this payment."
+        if (loading) return
+        if (!referencePattern.matches(reference.trim())) {
+            message = "Enter the exact Paystack reference from your successful payment."
+            return
+        }
+        val normalizedEmail = email.trim().lowercase()
+        if (!normalizedEmail.contains("@") || !normalizedEmail.substringAfter("@").contains(".")) {
+            message = "Enter the same email address you used during Paystack checkout."
             return
         }
         scope.launch {
             loading = true
             try {
-                val codeResult = AxionPaymentApi.verifyPaymentCode(email.trim().lowercase(), reference.trim(), code.trim())
-                token = codeResult.optString("verification_token")
-                if (!codeResult.optBoolean("success") || token.isBlank()) error("That code is invalid, expired, or already used. Request a new one.")
-                val result = AxionPaymentApi.verify(reference.trim(), token)
-                if (!result.optBoolean("success")) error(result.optString("error", "Payment verification failed."))
-                apply(result)
-                message = "Payment verified. Ad-free access is active."
-            } catch (e: Exception) { token = ""; message = e.message ?: "Could not verify payment." }
-            finally { loading = false }
+                val result = AxionPaymentApi.verify(reference.trim(), normalizedEmail)
+                if (!result.optBoolean("success")) {
+                    error(result.optString("error").ifBlank { "Paystack has not confirmed this payment yet." })
+                }
+                applyEntitlement(result)
+                message = if (recoveryCodeIssued.isNotBlank()) {
+                    "Payment verified. Ad-free access is active. Save your recovery code."
+                } else {
+                    "Payment verified. Ad-free access is active. This purchase already has a recovery code; keep using the one you saved previously."
+                }
+            } catch (e: Exception) {
+                message = e.message ?: "Could not verify the payment. You can safely retry with the same reference."
+            } finally {
+                loading = false
+            }
         }
     }
 
-    fun restore() {
-        if (loading || code.length != 8) return
-        if (!Regex("^axion_[a-f0-9]{32}$").matches(reference.trim())) {
-            message = "Enter the exact Paystack reference for the existing purchase."
+    fun restorePurchase() {
+        if (loading) return
+        val normalizedCode = recoveryCode.trim().uppercase()
+        if (!recoveryPattern.matches(normalizedCode)) {
+            message = "Enter the recovery code issued after your earlier purchase."
             return
         }
         scope.launch {
             loading = true
             try {
-                val codeResult = AxionPaymentApi.verifyPaymentCode(email.trim().lowercase(), reference.trim(), code.trim())
-                val restoreToken = codeResult.optString("verification_token")
-                if (!codeResult.optBoolean("success") || restoreToken.isBlank()) error("That code is invalid, expired, or already used. Request a new one.")
-                val result = AxionPaymentApi.restore(email.trim().lowercase(), restoreToken)
-                if (!result.optBoolean("success")) error("No active purchase was found for this email.")
-                apply(result)
-                message = "Your existing ad-free purchase has been restored."
-            } catch (e: Exception) { message = e.message ?: "Could not restore access." }
-            finally { loading = false }
+                val result = AxionPaymentApi.restore(normalizedCode)
+                if (!result.optBoolean("success")) {
+                    error(result.optString("error").ifBlank { "No active purchase matched that recovery code." })
+                }
+                Prefs[Prefs.PAYMENT_RECOVERY_CODE] = normalizedCode
+                recoveryCode = normalizedCode
+                applyEntitlement(result, restoring = true)
+                message = "Your existing purchase has been restored. You have not been charged again."
+            } catch (e: Exception) {
+                message = e.message ?: "Could not restore your purchase. Check the code and try again."
+            } finally {
+                loading = false
+            }
         }
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Remove Ads", fontWeight = FontWeight.Bold) }, navigationIcon = {
-            IconButton(onClick = onBackPressed) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-        })
+        TopAppBar(
+            title = { Text("Remove Ads", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBackPressed) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+            }
+        )
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Verified, contentDescription = null)
                         Text(" Ad-free AXION", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                     }
-                    Text("Paystack processes payments. AXION verifies each successful payment with Paystack and Supabase.")
-                    if (adFreeActive) Text("Already paid successfully — ad-free access is active on this device.", fontWeight = FontWeight.SemiBold)
+                    Text("Make a one-time Paystack payment. AXION checks the transaction directly with Paystack before activating ad-free access.")
+                    Text("Payment verification uses your Paystack reference and checkout email. A recovery code is issued only after a successful purchase.")
                 }
             }
+
             if (adFreeActive) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Already paid successfully", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Text("Your one-time purchase is active. Ads are disabled for this account on this device. You do not need to pay again.")
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Ad-free access is active", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text("Your one-time purchase is active on this device. You do not need to pay again.")
+                        if (recoveryCode.isNotBlank()) {
+                            Text("Your recovery code", fontWeight = FontWeight.SemiBold)
+                            Text(recoveryCode, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
+                            OutlinedButton(onClick = { copyCode(recoveryCode) }, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Copy recovery code")
+                            }
+                            Text("Keep a copy somewhere safe outside this phone. Uninstalling AXION can erase locally saved app data.")
+                        }
                     }
                 }
             } else {
-            Text("Choose your plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Card {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = priceRegion == "ng", onClick = { priceRegion = "ng" })
-                    Column(Modifier.weight(1f)) {
-                        Text("Lifetime access — Nigeria", fontWeight = FontWeight.SemiBold)
-                        Text("One-time payment • permanent ad-free access • no renewal")
+                Text("Choose your one-time purchase", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Card {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = priceRegion == "ng", onClick = { priceRegion = "ng" })
+                        Column(Modifier.weight(1f)) {
+                            Text("Lifetime access — Nigeria", fontWeight = FontWeight.SemiBold)
+                            Text("One-time payment • permanent ad-free access • no renewal")
+                        }
+                        Text("₦100", fontWeight = FontWeight.Bold)
                     }
-                    Text("₦100", fontWeight = FontWeight.Bold)
                 }
-            }
-            Card {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = priceRegion == "intl", onClick = { priceRegion = "intl" })
-                    Column(Modifier.weight(1f)) {
-                        Text("Lifetime access — International", fontWeight = FontWeight.SemiBold)
-                        Text("One-time payment • no renewal")
+                Card {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = priceRegion == "intl", onClick = { priceRegion = "intl" })
+                        Column(Modifier.weight(1f)) {
+                            Text("Lifetime access — International", fontWeight = FontWeight.SemiBold)
+                            Text("One-time payment • no renewal")
+                        }
+                        Text("$2.10", fontWeight = FontWeight.Bold)
                     }
-                    Text("$2.10", fontWeight = FontWeight.Bold)
                 }
-            }
-            OutlinedTextField(value = email, onValueChange = {
-                email = it
-                confirmed = false
-                codeSent = false
-                codeExpiresAt = 0L
-                secondsRemaining = 0
-                code = ""
-                token = ""
-            }, modifier = Modifier.fillMaxWidth(), label = { Text("Email for your Paystack receipt") }, singleLine = true)
-            OutlinedTextField(value = reference, onValueChange = {
-                reference = it.trim()
-                codeSent = false
-                codeExpiresAt = 0L
-                secondsRemaining = 0
-                code = ""
-                token = ""
-            }, modifier = Modifier.fillMaxWidth(), label = { Text("Paystack payment reference") },
-                supportingText = { Text("For an existing purchase, enter the reference from your Paystack receipt.") },
-                singleLine = true)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
-                Text("I confirm this is the email address I will use at Paystack.")
-            }
-            Text("Double-check your email before continuing. The verification code goes to the email used for the Paystack payment.")
-            Text("Both options are one-time payments for permanent ad-free access. There are no subscriptions, expiry dates, or automatic renewals. Completed payments are final except where a refund is required by applicable law.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = {
-                scope.launch {
-                    loading = true
-                    try {
-                        val result = AxionPaymentApi.initialize(email.trim().lowercase(), priceRegion)
-                        val checkout = result.optString("authorization_url")
-                        reference = result.optString("reference")
-                        if (checkout.isBlank() || reference.isBlank()) error("Payment service returned incomplete checkout details.")
-                        checkoutUrl = checkout
-                        Prefs[Prefs.PAYMENT_PENDING_REFERENCE] = reference
-                        Prefs[Prefs.PAYMENT_CHECKOUT_URL] = checkout
-                        Prefs[Prefs.PAYMENT_EMAIL] = email.trim().lowercase()
-                        codeSent = false
-                        code = ""
-                        token = ""
-                        showCheckout = true
-                    } catch (e: Exception) { message = e.message ?: "Could not start Paystack checkout." }
-                    finally { loading = false }
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it; confirmed = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Email used for Paystack checkout") },
+                    singleLine = true
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
+                    Text("I confirm this is the email address I will use at Paystack.")
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = !loading && confirmed && email.contains("@") && email.contains(".")) {
-                Text(if (loading) "Please wait…" else "Pay securely in AXION")
-            }
-            if (reference.isNotBlank()) {
-                Text("Payment confirmation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("When checkout is complete, tap the confirmation button. AXION calls its Supabase Edge Function, which verifies the transaction amount, currency, reference and receipt email directly with Paystack before sending your one-time verification code.")
-                OutlinedButton(onClick = ::sendCode, modifier = Modifier.fillMaxWidth(), enabled = !loading && Regex("^axion_[a-f0-9]{32}$").matches(reference.trim())) {
-                    Text(if (codeSent) "Resend verification code" else "Check payment & send code")
+                Text(
+                    "Double-check your email. Supabase compares it with the email on the verified Paystack transaction.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Both options are one-time payments for permanent ad-free access. There are no subscriptions or automatic renewals.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Button(
+                    onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                val result = AxionPaymentApi.initialize(email.trim().lowercase(), priceRegion)
+                                val checkout = result.optString("authorization_url")
+                                val paymentReference = result.optString("reference")
+                                if (checkout.isBlank() || !referencePattern.matches(paymentReference)) {
+                                    error("Payment service returned incomplete checkout details.")
+                                }
+                                reference = paymentReference
+                                checkoutUrl = checkout
+                                Prefs[Prefs.PAYMENT_PENDING_REFERENCE] = paymentReference
+                                Prefs[Prefs.PAYMENT_CHECKOUT_URL] = checkout
+                                Prefs[Prefs.PAYMENT_EMAIL] = email.trim().lowercase()
+                                showCheckout = true
+                            } catch (e: Exception) {
+                                message = e.message ?: "Could not start Paystack checkout."
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !loading && confirmed && email.contains("@") && email.substringAfter("@").contains(".")
+                ) {
+                    Text(if (loading) "Please wait…" else "Pay securely with Paystack")
                 }
-                if (codeSent) {
-                    Text(
-                        if (secondsRemaining > 0) {
-                            "Code expires in ${secondsRemaining / 60}:${(secondsRemaining % 60).toString().padStart(2, "0")}"
-                        } else {
-                            "Code expired. Request a new verification code."
-                        },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                if (reference.isNotBlank()) {
+                    Text("Verify your payment", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = reference,
+                        onValueChange = { reference = it.trim() },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Paystack payment reference") },
+                        supportingText = { Text("This is filled in automatically after checkout. You can also paste the reference from your Paystack receipt.") },
+                        singleLine = true
                     )
-                    OutlinedTextField(value = code, onValueChange = {
-                        code = it.uppercase().filter(Char::isLetterOrDigit).take(8)
-                    }, modifier = Modifier.fillMaxWidth(), label = { Text("8-character code (5 digits, 3 letters)") }, singleLine = true)
-                    Button(onClick = ::verifyPayment, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 8) {
+                    Button(
+                        onClick = ::verifyPayment,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !loading && referencePattern.matches(reference.trim()) && email.contains("@")
+                    ) {
                         Text(if (loading) "Verifying…" else "Verify payment")
                     }
-                    OutlinedButton(onClick = ::restore, modifier = Modifier.fillMaxWidth(), enabled = !loading && code.length == 8) {
-                        Text("Restore existing purchase")
-                    }
+                    Text(
+                        "AXION checks the reference, amount, currency and customer email directly with Paystack. No email verification code is required.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Divider()
+
+                Text("Already purchased? Recover access", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("This is only for a purchase you have already completed. Your recovery code does not make a new payment.")
+                OutlinedTextField(
+                    value = recoveryCode,
+                    onValueChange = { recoveryCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(18) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Your recovery code") },
+                    placeholder = { Text("AXN-XXXX-XXXX-XXXX") },
+                    singleLine = true
+                )
+                Button(
+                    onClick = ::restorePurchase,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !loading && recoveryPattern.matches(recoveryCode.trim())
+                ) {
+                    Text(if (loading) "Restoring…" else "Recover Purchase")
                 }
             }
-            }
+
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Refund Policy & Payment Enquiries", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text("AXION purchases are generally non-refundable. For payment, account or verification enquiries, contact support. Contacting support does not guarantee a refund. Any refund required by applicable law will be handled as required.")
-                    OutlinedButton(onClick = {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:axionappcontact@gmail.com?subject=AXION%20Payment%20Enquiry&body=Hello%20AXION%20Support%2C%0A%0AI%20need%20help%20with%20a%20payment%20or%20account%20enquiry.%0A%0AEmail%20used%20for%20payment%3A%20%5Benter%20email%5D%0APaystack%20reference%3A%20%5Benter%20reference%5D%0ADetails%3A%20%5Bdescribe%20your%20enquiry%5D%0A%0AThank%20you.")))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Contact us about a payment") }
+                    Text("AXION purchases are generally non-refundable. For payment, account or verification enquiries, contact support. Any refund required by applicable law will be handled as required.")
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_SENDTO,
+                                    Uri.parse("mailto:axionappcontact@gmail.com?subject=AXION%20Payment%20Enquiry&body=Hello%20AXION%20Support%2C%0A%0AI%20need%20help%20with%20a%20payment%20or%20account%20enquiry.%0A%0AEmail%20used%20for%20payment%3A%20%5Benter%20email%5D%0APaystack%20reference%3A%20%5Benter%20reference%5D%0ADetails%3A%20%5Bdescribe%20your%20enquiry%5D%0A%0AThank%20you.")
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Contact us about a payment")
+                    }
                 }
             }
-            if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
+            if (message.isNotBlank()) {
+                Text(message, color = MaterialTheme.colorScheme.primary)
+            }
         }
     }
 
@@ -306,7 +355,7 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
                                         val target = request?.url?.toString().orEmpty()
                                         if (target.startsWith("https://axion.site.je/payment-return")) {
                                             showCheckout = false
-                                            message = "Returned from Paystack. Confirm the payment below to verify it securely."
+                                            message = "Returned from Paystack. Tap Verify payment to confirm the transaction."
                                             return true
                                         }
                                         if (target.startsWith("intent:")) {
@@ -334,10 +383,30 @@ fun RemoveAdsScreen(onBackPressed: () -> Unit) {
         }
     }
 
-    if (success) AlertDialog(
-        onDismissRequest = { success = false },
-        title = { Text("Ad-free access activated") },
-        text = { Text("Your payment has been verified securely. AXION checks your entitlement with Supabase when it starts.") },
-        confirmButton = { TextButton(onClick = { success = false }) { Text("Done") } }
-    )
+    if (success) {
+        AlertDialog(
+            onDismissRequest = { success = false },
+            title = { Text(if (recoveryCodeIssued.isNotBlank()) "Payment verified" else "Ad-free access activated") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Your one-time purchase is verified and ad-free access is active.")
+                    if (recoveryCodeIssued.isNotBlank()) {
+                        Text("Save this recovery code. It is for restoring this existing purchase, not for making another payment.")
+                        Text(recoveryCodeIssued, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
+                        Text("Keep a copy somewhere safe outside this phone. AXION also saves it locally on this device.")
+                    } else {
+                        Text("This purchase already has a recovery code attached. Keep using the recovery code you saved previously.")
+                    }
+                }
+            },
+            confirmButton = {
+                Row {
+                    if (recoveryCodeIssued.isNotBlank()) {
+                        TextButton(onClick = { copyCode(recoveryCodeIssued) }) { Text("Copy code") }
+                    }
+                    TextButton(onClick = { success = false }) { Text("Done") }
+                }
+            }
+        )
+    }
 }
